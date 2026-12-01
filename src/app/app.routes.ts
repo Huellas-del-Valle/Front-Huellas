@@ -1,6 +1,9 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
+import { initialRedirectGuard } from './core/guards/initial-redirect.guard';
+import { AuthService } from './core/services/auth.service';
 
 export const routes: Routes = [
   {
@@ -25,17 +28,18 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        redirectTo: 'dashboard',
-        pathMatch: 'full'
-      },
-      {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./features/dashboard/dashboard.component').then(
-            (m) => m.DashboardComponent
-          ),
-        canActivate: [roleGuard],
-        data: { roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] }
+        pathMatch: 'full',
+        redirectTo: () => {
+          const authService = inject(AuthService);
+          const role = authService.getUserRole() || authService.role();
+          if (role === 'VETERINARIO') {
+            return 'appointments';
+          }
+          if (role === 'RECEPCIONISTA' || (role as string) === 'CAJERO') {
+            return 'billing/cash-register';
+          }
+          return 'users';
+        }
       },
       {
         path: 'roles',

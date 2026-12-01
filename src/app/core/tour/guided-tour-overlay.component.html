@@ -1,0 +1,117 @@
+@if (tourService.isOpen() && tourService.currentStep(); as step) {
+  <div 
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1.5px] transition-opacity duration-300 animate-fade-in"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="step.title">
+    
+    <!-- Cuadro resaltado sobre el elemento objetivo en la UI (Target Highlight) -->
+    @if (targetRect(); as rect) {
+      <div 
+        class="fixed pointer-events-none rounded-xl ring-4 ring-emerald-400/90 shadow-2xl transition-all duration-300 z-50 bg-white/5"
+        [style.top.px]="rect.top - 4"
+        [style.left.px]="rect.left - 4"
+        [style.width.px]="rect.width + 8"
+        [style.height.px]="rect.height + 8">
+      </div>
+    }
+
+    <!-- Tarjeta Flotante Explicativa del Tutorial -->
+    <div 
+      class="relative z-50 w-full max-w-lg bg-white rounded-2xl border-2 border-[#1B4332] shadow-2xl p-6 lg:p-7 space-y-4 animate-scale-in">
+      
+      <!-- Cabecera de la Tarjeta -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#1B4332] border border-[#2D6A4F]/20">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+            </svg>
+            Tutorial Guiado
+          </span>
+          <span class="text-xs font-bold text-slate-500 font-mono">
+            Paso {{ tourService.currentStepIndex() + 1 }} de {{ tourService.totalSteps() }}
+          </span>
+        </div>
+
+        <!-- Botón Cerrar / Omitir -->
+        <button
+          type="button"
+          (click)="skip()"
+          class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+          title="Omitir tutorial">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Barra de Progreso Dinámica -->
+      <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+        <div 
+          class="bg-[#1B4332] h-full transition-all duration-300 rounded-full"
+          [style.width.%]="progressPercentage">
+        </div>
+      </div>
+
+      <!-- Contenido Principal del Paso -->
+      <div class="space-y-2 py-1">
+        <h3 class="text-lg lg:text-xl font-extrabold text-slate-900 tracking-tight leading-snug">
+          {{ step.title }}
+        </h3>
+        <p class="text-xs lg:text-sm text-slate-600 leading-relaxed">
+          {{ step.description }}
+        </p>
+      </div>
+
+      <!-- Pie de Botones de Navegación -->
+      <div class="flex items-center justify-between pt-3 border-t border-slate-100 gap-3">
+        <!-- Botón Omitir -->
+        <button
+          type="button"
+          (click)="skip()"
+          class="text-xs font-bold text-slate-400 hover:text-slate-700 transition-colors cursor-pointer px-2 py-1.5">
+          Omitir tutorial
+        </button>
+
+        <div class="flex items-center gap-2">
+          <!-- Botón Anterior -->
+          @if (tourService.currentStepIndex() > 0) {
+            <button
+              type="button"
+              (click)="prev()"
+              class="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+              Anterior
+            </button>
+          }
+
+          <!-- Botón Siguiente o Finalizar -->
+          @if (tourService.currentStepIndex() < tourService.totalSteps() - 1) {
+            <button
+              type="button"
+              (click)="next()"
+              class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4332] hover:bg-[#2D6A4F] shadow-xs transition-all cursor-pointer">
+              <span>Siguiente</span>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          } @else {
+            <button
+              type="button"
+              (click)="finish()"
+              class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-all cursor-pointer">
+              <span>Finalizar recorrido</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </button>
+          }
+        </div>
+      </div>
+
+    </div>
+  </div>
+}

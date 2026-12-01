@@ -45,9 +45,10 @@ describe('Base Arquitectónica y Layout (Setup & Architecture Spec)', () => {
       expect(layoutRoute).toBeDefined();
       expect(layoutRoute?.children).toBeDefined();
 
-      // Redirección por defecto a dashboard
-      const defaultRedirect = layoutRoute?.children?.find((r) => r.path === '');
-      expect(defaultRedirect?.redirectTo).toBe('dashboard');
+      // Ruta inicial dinámica con redirectTo según rol
+      const defaultRoute = layoutRoute?.children?.find((r) => r.path === '');
+      expect(defaultRoute).toBeDefined();
+      expect(defaultRoute?.redirectTo).toBeDefined();
 
       // Ruta wildcard
       const wildcard = routes.find((r) => r.path === '**');
@@ -166,23 +167,22 @@ describe('Base Arquitectónica y Layout (Setup & Architecture Spec)', () => {
       fixture.detectChanges();
     });
 
-    it('debe mostrar la barra superior de navegación (header) con indicador de API', () => {
+    it('debe mostrar la barra superior de navegación (header) con indicador de API y breadcrumb', () => {
       const header = element.querySelector('header');
       expect(header).toBeTruthy();
-      expect(header?.textContent).toContain('Panel de Control');
+      expect(header?.textContent).toContain('Clínica');
       expect(header?.textContent).toContain(component.apiUrl);
     });
 
-    it('debe mostrar el menú lateral dinámico (aside) con los 10 módulos del SRS', () => {
+    it('debe mostrar el menú lateral dinámico (aside) con los módulos y botón de tutorial', () => {
       const aside = element.querySelector('aside');
       expect(aside).toBeTruthy();
 
       const items = component.navItems();
-      expect(items.length).toBe(10);
+      expect(items.length).toBe(9);
 
       // Comprobar módulos clave
       const labels = items.map((i) => i.label);
-      expect(labels).toContain('Dashboard');
       expect(labels).toContain('Roles y Permisos');
       expect(labels).toContain('Gestión de Usuarios');
       expect(labels).toContain('Clientes');
@@ -192,6 +192,9 @@ describe('Base Arquitectónica y Layout (Setup & Architecture Spec)', () => {
       expect(labels).toContain('Proveedores');
       expect(labels).toContain('Caja');
       expect(labels).toContain('Reportes y Auditoría');
+
+      // Botón de tutorial interactivo
+      expect(aside?.textContent).toContain('Ver tutorial');
     });
 
     it('debe renderizar el contenedor router-outlet en el área principal de contenido', () => {

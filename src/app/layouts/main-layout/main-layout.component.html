@@ -1,5 +1,8 @@
 <div class="flex h-screen w-full overflow-hidden bg-surface-app text-slate-700">
   
+  <!-- Overlay del Tutorial Interactivo Guiado -->
+  <app-guided-tour-overlay></app-guided-tour-overlay>
+
   <!-- Backdrop móvil -->
   @if (isMobileOpen()) {
     <div 
@@ -23,7 +26,7 @@
         <button 
           type="button"
           (click)="toggleSidebarCollapse()"
-          class="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+          class="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
           [title]="isCollapsed() ? 'Expandir barra' : 'Contraer barra'">
           @if (!isCollapsed()) {
             <!-- Icono |◀ -->
@@ -44,7 +47,7 @@
         <button 
           type="button" 
           (click)="closeMobileMenu()" 
-          class="lg:hidden text-slate-400 hover:text-slate-600 p-1">
+          class="lg:hidden text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
           ✕
         </button>
       </div>
@@ -77,14 +80,13 @@
       </div>
     }
 
-    <!-- Navegación Dinámica con Íconos Vectoriales fieles al Mockup -->
+    <!-- Navegación Dinámica con Íconos Vectoriales fieles al Mockup y Filtrada por Rol -->
     <nav class="flex-1 space-y-1.5 overflow-y-auto px-3 py-2">
       @for (item of navItems(); track item.label) {
         <a 
-          *hasRole="item.roles"
           [routerLink]="item.path"
           routerLinkActive="bg-surface-active text-pine-700 font-semibold border-pine-700 shadow-xs"
-          [routerLinkActiveOptions]="{ exact: true }"
+          [routerLinkActiveOptions]="{ exact: item.path === '/billing' }"
           (click)="closeMobileMenu()"
           [title]="isCollapsed() ? item.label : ''"
           class="group flex items-center rounded-xl transition-all border border-transparent text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -99,14 +101,6 @@
           <!-- Ícono vectorial (estilo mockup) -->
           <span class="shrink-0 flex items-center justify-center transition-colors">
             @switch (item.iconName) {
-              @case ('grid') {
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-                </svg>
-              }
               @case ('roles') {
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="9"></circle>
@@ -169,6 +163,34 @@
                   <path d="M14.5 9.5a2 2 0 0 0-4 0c0 2.5 4 1.5 4 4a2 2 0 0 1-4 0"></path>
                 </svg>
               }
+              @case ('medical') {
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                  <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                  <line x1="12" y1="11" x2="12" y2="17"></line>
+                  <line x1="9" y1="14" x2="15" y2="14"></line>
+                </svg>
+              }
+              @case ('shield') {
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+              }
+              @case ('receipt') {
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z"></path>
+                  <path d="M16 8h-8"></path>
+                  <path d="M16 12h-8"></path>
+                  <path d="M13 16h-5"></path>
+                </svg>
+              }
+              @case ('credit') {
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                  <line x1="1" y1="10" x2="23" y2="10"></line>
+                </svg>
+              }
             }
           </span>
 
@@ -179,8 +201,28 @@
       }
     </nav>
 
+    <!-- Botón Ver Tutorial al final de la navegación -->
+    <div class="px-3 pt-2">
+      <button
+        type="button"
+        (click)="openTour()"
+        class="w-full flex items-center rounded-xl p-2.5 text-xs font-semibold text-slate-600 hover:text-[#1B4332] hover:bg-emerald-50/70 border border-slate-200/60 transition-colors cursor-pointer"
+        [class.justify-center]="isCollapsed()"
+        [class.gap-2.5]="!isCollapsed()"
+        title="Ver tutorial guiado">
+        <!-- Ícono Brújula / Ayuda -->
+        <svg class="w-4 h-4 shrink-0 text-[#2D6A4F]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+        </svg>
+        @if (!isCollapsed()) {
+          <span>Ver tutorial</span>
+        }
+      </button>
+    </div>
+
     <!-- Footer de Usuario / Perfil (Exacto a la imagen) -->
-    <div class="border-t border-slate-100 p-3">
+    <div class="border-t border-slate-100 p-3 mt-1">
       <div 
         class="flex items-center rounded-xl p-1.5"
         [class.justify-center]="isCollapsed()"
@@ -199,7 +241,7 @@
           <button 
             type="button" 
             (click)="logout()"
-            class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+            class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
             title="Cerrar sesión">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -221,14 +263,14 @@
         <button 
           type="button"
           (click)="toggleMobileMenu()"
-          class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+          class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
           aria-label="Abrir menú">
           ☰
         </button>
         <div class="flex items-center gap-2 text-xs text-slate-400">
           <span>Clínica</span>
           <span>›</span>
-          <span class="text-slate-700 font-semibold">Panel de Control</span>
+          <span class="text-slate-700 font-semibold">{{ currentBreadcrumb() }}</span>
         </div>
       </div>
 
