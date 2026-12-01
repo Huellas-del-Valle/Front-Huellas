@@ -30,6 +30,14 @@ import {
   User
 } from '../../models/user.model';
 import { UserRole } from '../../../../core/models/auth.models';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
+import { RoleIconKey } from '../../../../core/constants/role-icons.constant';
+import { RoleIconComponent } from '../../../../shared/components/role-icon/role-icon.component';
+
+export interface SyncedRoleOption extends RoleDescription {
+  readonly id: string;
+  readonly iconKey: RoleIconKey;
+}
 
 /** Validador de contraseña segura: mínimo 8 caracteres, al menos 1 mayúscula, 1 minúscula y 1 número */
 export function securePasswordValidator(): ValidatorFn {
@@ -76,13 +84,14 @@ export function institutionalEmailValidator(): ValidatorFn {
 @Component({
   selector: 'app-user-form-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RoleIconComponent],
   templateUrl: './user-form-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UserFormDialogComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly usersService = inject(UsersService);
+  private readonly roleManagementService = inject(RoleManagementService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly user = input<User | null>(null);
@@ -94,9 +103,21 @@ export class UserFormDialogComponent implements OnInit {
   readonly isSubmitting = signal<boolean>(false);
   readonly submitError = signal<string | null>(null);
   readonly showPassword = signal<boolean>(false);
+  readonly expandedUserRoleId = signal<string | null>(null);
 
   readonly isEditMode = computed(() => this.user() !== null);
-  readonly availableRoles: readonly RoleDescription[] = Object.values(ROLE_DESCRIPTIONS);
+
+  get availableRoles(): readonly SyncedRoleOption[] {
+    return this.roleManagementService.roles().map((sysRole) => ({
+      id: sysRole.id,
+      role: sysRole.code as UserRole,
+      title: sysRole.name,
+      description: sysRole.jobDescription,
+      permissions: sysRole.permissionSummaryBullets,
+      iconKey: sysRole.iconKey,
+      badgeClass: this.resolveRoleBadgeClass(sysRole.code)
+    }));
+  }
 
   readonly form = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.minLength(3)]],
@@ -180,13 +201,29 @@ export class UserFormDialogComponent implements OnInit {
     this.showPassword.update((val) => !val);
   }
 
-  selectRole(newRole: UserRole): void {
-    this.role.setValue(newRole);
+  selectRole(newRole: UserRole | string): void {
+    this.role.setValue(newRole as UserRole);
     this.role.markAsDirty();
   }
 
+  toggleRoleDetails(roleId: string, event: Event): void {
+    event.stopPropagation();
+    this.expandedUserRoleId.update((current) => (current === roleId ? null : roleId));
+  }
+
   getSelectedRoleDescription(): RoleDescription {
+    const matched = this.availableRoles.find((item) => item.role === this.role.value);
+    if (matched) {
+      return matched;
+    }
     return ROLE_DESCRIPTIONS[this.role.value] ?? ROLE_DESCRIPTIONS.VETERINARIO;
+  }
+
+  private resolveRoleBadgeClass(code: string): string {
+    if (code === 'ADMIN') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    if (code === 'VETERINARIO') return 'bg-sky-50 text-sky-800 border-sky-200';
+    if (code === 'RECEPCIONISTA') return 'bg-purple-50 text-purple-800 border-purple-200';
+    return 'bg-[#E8F5EE] text-[#1B4332] border-[#2D6A4F]/30';
   }
 
   close(): void {

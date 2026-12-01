@@ -252,9 +252,12 @@ describe('Módulo de Gestión de Empleados y Usuarios (Users Module Integration)
   });
 
   describe('Criterio 3: El selector presenta ADMIN, VETERINARIO y RECEPCIONISTA con una descripción comprensible de sus permisos', () => {
-    it('debe presentar los 3 roles con sus títulos y descripciones detalladas de permisos', () => {
+    it('debe presentar los roles sincronizados con sus títulos y descripciones detalladas de permisos', () => {
       const roles = formComponent.availableRoles;
-      expect(roles.length).toBe(3);
+      expect(roles.length).toBeGreaterThanOrEqual(4);
+      expect(roles.map((r) => r.role)).toContain('ADMIN');
+      expect(roles.map((r) => r.role)).toContain('VETERINARIO');
+      expect(roles.map((r) => r.role)).toContain('RECEPCIONISTA');
 
       const admin = ROLE_DESCRIPTIONS.ADMIN;
       expect(admin.title).toBe('Administrador del Sistema');

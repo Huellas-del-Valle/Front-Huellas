@@ -18,7 +18,8 @@
         type="button"
         (click)="openCreateModal()"
         class="inline-flex items-center gap-2 rounded-xl bg-pine-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-pine-800 transition-colors"
-        data-testid="open-create-appointment-btn">
+        data-testid="open-create-appointment-btn"
+        data-tour="appointments-create-btn">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
         </svg>
@@ -28,7 +29,7 @@
   </div>
 
   <!-- Métricas Rápidas / KPIs del Módulo -->
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" data-tour="appointments-kpi-cards">
     <div class="rounded-2xl bg-white border border-slate-200/80 p-4 shadow-xs flex items-center justify-between">
       <div>
         <p class="text-xs font-medium text-slate-500">Total Programadas</p>
@@ -36,8 +37,13 @@
           {{ appointments().length }}
         </p>
       </div>
-      <div class="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600">
-        📅
+      <div class="h-10 w-10 rounded-xl bg-[#E8F5EE] border border-[#2D6A4F]/20 flex items-center justify-center text-[#1B4332]">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
       </div>
     </div>
 
@@ -49,7 +55,10 @@
         </p>
       </div>
       <div class="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-        ⏳
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
       </div>
     </div>
 
@@ -61,7 +70,11 @@
         </p>
       </div>
       <div class="h-10 w-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700">
-        📋
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+          <rect x="9" y="3" width="6" height="4" rx="1" />
+          <path d="M9 14l2 2 4-4" />
+        </svg>
       </div>
     </div>
 
@@ -73,7 +86,11 @@
         </p>
       </div>
       <div class="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-        🩺
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+          <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+          <circle cx="20" cy="10" r="2" />
+        </svg>
       </div>
     </div>
   </div>
@@ -109,7 +126,9 @@
   }
 
   <!-- Barra de Herramientas de Navegación, Vistas y Filtros del Calendario -->
-  <div class="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+  <div
+    data-tour="appointments-toolbar"
+    class="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
     <!-- Navegación Temporal (Anterior, Hoy, Siguiente) y Título Dinámico -->
     <div class="flex items-center gap-3">
       <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
@@ -144,9 +163,134 @@
         </button>
       </div>
 
-      <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight" data-testid="calendar-view-title">
-        {{ viewTitle() }}
-      </h2>
+      <div class="relative flex items-center gap-2 flex-wrap">
+        <button
+          type="button"
+          (click)="toggleDatePicker()"
+          class="text-base sm:text-lg font-bold text-slate-900 tracking-tight hover:text-[#1B4332] transition-colors cursor-pointer text-left"
+          data-testid="calendar-view-title">
+          {{ viewTitle() }}
+        </button>
+
+        <button
+          type="button"
+          (click)="toggleDatePicker()"
+          data-testid="date-picker-toggle-btn"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-[#2D6A4F]/25 bg-[#E8F5EE] hover:bg-[#1B4332] hover:text-white px-2.5 py-1.5 text-xs font-bold text-[#1B4332] transition-colors cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>Ir a fecha</span>
+        </button>
+
+        <!-- Popover Selector de Fecha Real (DatePicker) -->
+        @if (isDatePickerOpen()) {
+          <div
+            data-testid="date-picker-popover"
+            class="absolute left-0 top-full mt-2 z-40 w-80 rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 space-y-3">
+            <!-- Accesos rápidos -->
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                (click)="selectQuickDate('today')"
+                data-testid="quick-date-today"
+                class="flex-1 rounded-lg bg-[#E8F5EE] hover:bg-[#1B4332] hover:text-white px-2 py-1.5 text-[11px] font-bold text-[#1B4332] transition-colors cursor-pointer">
+                Hoy
+              </button>
+              <button
+                type="button"
+                (click)="selectQuickDate('tomorrow')"
+                data-testid="quick-date-tomorrow"
+                class="flex-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-700 transition-colors cursor-pointer">
+                Mañana
+              </button>
+              <button
+                type="button"
+                (click)="selectQuickDate('next-week')"
+                data-testid="quick-date-next-week"
+                class="flex-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-700 transition-colors cursor-pointer">
+                Próx. semana
+              </button>
+            </div>
+
+            <!-- Input date nativo sincronizado -->
+            <div>
+              <label for="exactDateInput" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Fecha exacta
+              </label>
+              <input
+                id="exactDateInput"
+                type="date"
+                [value]="selectedDateInputString()"
+                (change)="onNativeDateInputChange($event)"
+                data-testid="exact-date-input"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:border-[#1B4332] focus:outline-none" />
+            </div>
+
+            <!-- Navegación mensual del mini-calendario -->
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+              <button
+                type="button"
+                (click)="navigatePickerMonth(-1)"
+                aria-label="Mes anterior en selector"
+                data-testid="picker-prev-month"
+                class="h-7 w-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <span class="text-xs font-bold text-slate-800" data-testid="picker-month-label">
+                {{ pickerMonthLabel() }}
+              </span>
+              <button
+                type="button"
+                (click)="navigatePickerMonth(1)"
+                aria-label="Mes siguiente en selector"
+                data-testid="picker-next-month"
+                class="h-7 w-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Días de la semana en español -->
+            <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400">
+              <span>LUN</span>
+              <span>MAR</span>
+              <span>MIÉ</span>
+              <span>JUE</span>
+              <span>VIE</span>
+              <span>SÁB</span>
+              <span>DOM</span>
+            </div>
+
+            <!-- Cuadrícula del mini-calendario -->
+            <div class="grid grid-cols-7 gap-1">
+              @for (pDay of pickerDays(); track pDay.dateString) {
+                <button
+                  type="button"
+                  (click)="selectDateFromPicker(pDay.dateString)"
+                  [attr.data-testid]="'picker-day-' + pDay.dateString"
+                  [class.bg-[#1B4332]]="pDay.isSelected"
+                  [class.text-white]="pDay.isSelected"
+                  [class.font-bold]="pDay.isSelected || pDay.isToday"
+                  [class.ring-1]="pDay.isToday && !pDay.isSelected"
+                  [class.ring-[#2D6A4F]]="pDay.isToday && !pDay.isSelected"
+                  [class.text-slate-400]="!pDay.isCurrentMonth && !pDay.isSelected"
+                  [class.text-slate-700]="pDay.isCurrentMonth && !pDay.isSelected"
+                  [class.hover:bg-[#E8F5EE]]="!pDay.isSelected"
+                  class="h-8 rounded-lg text-xs flex items-center justify-center transition-colors cursor-pointer">
+                  {{ pDay.dayNumber }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
     </div>
 
     <!-- Controles de la derecha: Filtro Veterinario y Selector de Vista (Mes, Semana, Día) -->
@@ -329,7 +473,7 @@
         <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs py-3 divide-x divide-slate-100">
           @for (wDay of weekDays(); track wDay.dateString) {
             <div class="px-2" [class.bg-pine-50]="wDay.isToday">
-              <p class="font-semibold text-slate-500 uppercase text-3xs">{{ wDay.date | date:'EEE' }}</p>
+              <p class="font-semibold text-slate-500 uppercase text-3xs" data-testid="week-day-name">{{ getShortDayName(wDay.date) }}</p>
               <p
                 class="text-sm font-bold mt-0.5 inline-block px-2.5 py-0.5 rounded-full"
                 [class.bg-pine-700]="wDay.isToday"
@@ -373,9 +517,55 @@
                         ⋮
                       </button>
                     </div>
-                    <p class="font-bold text-sm truncate text-slate-900">🐾 {{ apt.petName }}</p>
-                    <p class="text-3xs opacity-90 truncate">🩺 {{ apt.veterinarianName || apt.veterinarian?.fullName }}</p>
+                    <p class="font-bold text-sm truncate text-slate-900 flex items-center gap-1.5">
+                      <svg class="w-3.5 h-3.5 text-[#1B4332] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="4" r="2" />
+                        <circle cx="18" cy="8" r="2" />
+                        <circle cx="4" cy="8" r="2" />
+                        <path d="M8.5 14.5c0-2.5 2-4.5 3.5-4.5s3.5 2 3.5 4.5c0 2-1.2 3.5-3.5 3.5s-3.5-1.5-3.5-3.5z" />
+                      </svg>
+                      <span class="truncate">{{ apt.petName }}</span>
+                    </p>
+                    <p class="text-3xs opacity-90 truncate flex items-center gap-1.5">
+                      <svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+                        <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+                        <circle cx="20" cy="10" r="2" />
+                      </svg>
+                      <span class="truncate">{{ apt.veterinarianName || apt.veterinarian?.fullName }}</span>
+                    </p>
                     <p class="text-3xs italic opacity-75 truncate">"{{ apt.reason }}"</p>
+
+                    <!-- Acciones Rápidas 1 Clic -->
+                    <div class="pt-1.5 flex flex-wrap items-center gap-1.5">
+                      @if (apt.status === 'PENDIENTE') {
+                        <button
+                          type="button"
+                          (click)="confirmAppointmentQuick(apt, $event)"
+                          [attr.data-testid]="'week-quick-confirm-' + apt.id"
+                          class="rounded-lg bg-[#E8F5EE] hover:bg-[#1B4332] hover:text-white px-2 py-1 text-[10px] font-bold text-[#1B4332] transition-colors cursor-pointer">
+                          Confirmar
+                        </button>
+                      }
+                      @if (apt.status === 'PENDIENTE' || apt.status === 'CONFIRMADA') {
+                        <button
+                          type="button"
+                          (click)="attendConsultation(apt, $event)"
+                          [attr.data-testid]="'week-quick-attend-' + apt.id"
+                          class="rounded-lg bg-sky-50 hover:bg-sky-700 hover:text-white px-2 py-1 text-[10px] font-bold text-sky-800 transition-colors cursor-pointer">
+                          Atender Consulta
+                        </button>
+                      }
+                      @if (apt.status === 'ATENDIDA') {
+                        <button
+                          type="button"
+                          (click)="sendToPos(apt, $event)"
+                          [attr.data-testid]="'week-quick-pos-' + apt.id"
+                          class="rounded-lg bg-[#1B4332] hover:bg-[#2D6A4F] px-2 py-1 text-[10px] font-bold text-white transition-colors cursor-pointer">
+                          Enviar a Caja (POS)
+                        </button>
+                      }
+                    </div>
                   </div>
                 }
 
@@ -413,10 +603,17 @@
         </div>
 
         @if (dayAppointments().length === 0) {
-          <div class="p-12 text-center text-slate-400 space-y-2" data-testid="no-day-appointments">
-            <p class="text-4xl">📭</p>
+          <div class="p-8 text-center text-slate-400 space-y-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60" data-testid="no-day-appointments">
+            <div class="mx-auto h-11 w-11 rounded-xl bg-[#E8F5EE] text-[#1B4332] flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </div>
             <p class="text-sm font-semibold text-slate-600">No hay citas registradas para este día.</p>
-            <p class="text-xs text-slate-400">Selecciona otra fecha en el calendario o haz clic en "Agendar Cita Hoy".</p>
+            <p class="text-xs text-slate-400">Haz clic en cualquier bloque horario libre (08:00 – 18:00) o en "Agendar Cita Hoy".</p>
           </div>
         } @else {
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -438,21 +635,66 @@
 
                   <div>
                     <h4 class="font-bold text-base text-slate-900 flex items-center gap-1.5">
-                      <span>🐾</span>
+                      <svg class="w-4 h-4 text-[#1B4332] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="4" r="2" />
+                        <circle cx="18" cy="8" r="2" />
+                        <circle cx="4" cy="8" r="2" />
+                        <path d="M8.5 14.5c0-2.5 2-4.5 3.5-4.5s3.5 2 3.5 4.5c0 2-1.2 3.5-3.5 3.5s-3.5-1.5-3.5-3.5z" />
+                      </svg>
                       <span>{{ apt.petName }}</span>
                       @if (apt.petSpecies) {
                         <span class="text-xs font-normal text-slate-500">({{ apt.petSpecies }})</span>
                       }
                     </h4>
-                    <p class="text-xs text-slate-600 mt-1">👤 Propietario: <span class="font-medium text-slate-800">{{ apt.ownerName || apt.client?.fullName || 'No registrado' }}</span></p>
-                    <p class="text-xs text-slate-600">🩺 Veterinario: <span class="font-medium text-slate-800">{{ apt.veterinarianName || apt.veterinarian?.fullName }}</span></p>
+                    <p class="text-xs text-slate-600 mt-1 flex items-center gap-1.5">
+                      <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                      <span>Propietario: <span class="font-medium text-slate-800">{{ apt.ownerName || apt.client?.fullName || 'No registrado' }}</span></span>
+                    </p>
+                    <p class="text-xs text-slate-600 flex items-center gap-1.5 mt-0.5">
+                      <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+                        <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+                        <circle cx="20" cy="10" r="2" />
+                      </svg>
+                      <span>Veterinario: <span class="font-medium text-slate-800">{{ apt.veterinarianName || apt.veterinarian?.fullName }}</span></span>
+                    </p>
                     <p class="text-xs text-slate-600 italic mt-2 bg-white/60 p-2.5 rounded-xl border border-slate-200/50">
                       "{{ apt.reason }}"
                     </p>
                   </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200/50">
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200/50">
+                  @if (apt.status === 'PENDIENTE') {
+                    <button
+                      type="button"
+                      (click)="confirmAppointmentQuick(apt, $event)"
+                      [attr.data-testid]="'day-quick-confirm-' + apt.id"
+                      class="rounded-xl bg-[#E8F5EE] hover:bg-[#1B4332] hover:text-white px-3 py-1.5 text-xs font-bold text-[#1B4332] transition-colors cursor-pointer">
+                      Confirmar
+                    </button>
+                  }
+                  @if (apt.status === 'PENDIENTE' || apt.status === 'CONFIRMADA') {
+                    <button
+                      type="button"
+                      (click)="attendConsultation(apt, $event)"
+                      [attr.data-testid]="'day-quick-attend-' + apt.id"
+                      class="rounded-xl bg-sky-50 hover:bg-sky-700 hover:text-white px-3 py-1.5 text-xs font-bold text-sky-800 transition-colors cursor-pointer">
+                      Atender Consulta
+                    </button>
+                  }
+                  @if (apt.status === 'ATENDIDA') {
+                    <button
+                      type="button"
+                      (click)="sendToPos(apt, $event)"
+                      [attr.data-testid]="'day-quick-pos-' + apt.id"
+                      class="rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer">
+                      Enviar a Caja (POS)
+                    </button>
+                  }
                   <button
                     type="button"
                     (click)="openRescheduleModal(apt)"
@@ -472,6 +714,42 @@
             }
           </div>
         }
+
+        <!-- Bloques Horarios Detallados (08:00 a 18:00) -->
+        <div class="pt-4 border-t border-slate-100 space-y-2" data-testid="day-hourly-slots">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Franjas Horarias (08:00 – 18:00)
+          </p>
+          <div class="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+            @for (slot of dayScheduleSlots(); track slot.hour) {
+              <div class="flex items-center justify-between gap-3 px-4 py-2.5 bg-white hover:bg-slate-50/70 transition-colors">
+                <span class="text-xs font-mono font-bold text-slate-600 w-14 shrink-0">{{ slot.hour }}</span>
+                <div class="flex-1 flex flex-wrap items-center gap-2">
+                  @for (apt of slot.appointments; track apt.id) {
+                    <button
+                      type="button"
+                      (click)="toggleContextMenu(apt, $event)"
+                      [ngClass]="statusConfigs[apt.status].badgeClass"
+                      class="rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer">
+                      {{ apt.petName }} • {{ apt.veterinarianName || apt.veterinarian?.fullName }}
+                    </button>
+                  } @empty {
+                    <span class="text-xs text-slate-400 italic">Disponible</span>
+                  }
+                </div>
+                @if (slot.appointments.length === 0) {
+                  <button
+                    type="button"
+                    (click)="openCreateModal(selectedDateInputString())"
+                    [attr.data-testid]="'day-slot-add-' + slot.hour"
+                    class="rounded-lg bg-[#E8F5EE] hover:bg-[#1B4332] hover:text-white px-2.5 py-1 text-[11px] font-bold text-[#1B4332] transition-colors cursor-pointer shrink-0">
+                    + Agendar
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
       </div>
     }
   </div>
@@ -528,7 +806,10 @@
               (click)="openRescheduleModal(apt)"
               class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-pine-700 hover:bg-pine-800 text-white font-semibold py-2.5 text-xs shadow-xs transition-colors"
               data-testid="context-action-reschedule">
-              <span>🔄</span>
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+              </svg>
               <span>Reprogramar Fecha y Hora</span>
             </button>
           </div>

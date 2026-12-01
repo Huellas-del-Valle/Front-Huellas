@@ -14,6 +14,7 @@ import { UsersService } from '../../services/users.service';
 import { INITIAL_MOCK_USERS, ROLE_DESCRIPTIONS, User } from '../../models/user.model';
 import { UserRole } from '../../../../core/models/auth.models';
 import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
 import { UserFormDialogComponent } from '../user-form-dialog/user-form-dialog.component';
 
 @Component({
@@ -26,6 +27,7 @@ import { UserFormDialogComponent } from '../user-form-dialog/user-form-dialog.co
 export class UsersListComponent implements OnInit {
   private readonly usersService = inject(UsersService);
   private readonly sessionService = inject(SessionService);
+  private readonly roleManagementService = inject(RoleManagementService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -119,12 +121,15 @@ export class UsersListComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
-          this.users.set(data && data.length > 0 ? data : INITIAL_MOCK_USERS);
+          const list = data && data.length > 0 ? data : INITIAL_MOCK_USERS;
+          this.users.set(list);
+          this.roleManagementService.syncAssignedUsers(list);
           this.isLoading.set(false);
         },
         error: () => {
           // Fallback amigable a datos iniciales si el backend local no está corriendo
           this.users.set(INITIAL_MOCK_USERS);
+          this.roleManagementService.syncAssignedUsers(INITIAL_MOCK_USERS);
           this.isLoading.set(false);
         }
       });
@@ -191,9 +196,12 @@ export class UsersListComponent implements OnInit {
       const updated = [...currentList];
       updated[existingIndex] = savedUser;
       this.users.set(updated);
+      this.roleManagementService.syncAssignedUsers(updated);
       this.feedbackMessage.set(`Información del empleado "${savedUser.fullName}" actualizada con éxito.`);
     } else {
-      this.users.set([savedUser, ...currentList]);
+      const updated = [savedUser, ...currentList];
+      this.users.set(updated);
+      this.roleManagementService.syncAssignedUsers(updated);
       this.feedbackMessage.set(`Empleado "${savedUser.fullName}" registrado exitosamente en el sistema.`);
     }
 

@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BillingService } from '../../services/billing.service';
+import { CsvExportService } from '../../../../core/services/csv-export.service';
 import {
   CreditAccount,
   CreditPaymentReceipt,
@@ -28,6 +29,7 @@ import {
 export class CreditPortfolioComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly billingService = inject(BillingService);
+  private readonly csvExportService = inject(CsvExportService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly credits = signal<readonly CreditAccount[]>([]);
@@ -57,6 +59,22 @@ export class CreditPortfolioComponent implements OnInit {
   readonly totalPortfolioBalance = computed(() =>
     this.credits().reduce((sum, c) => sum + c.balance, 0)
   );
+
+  exportCreditsCsv(): void {
+    this.csvExportService.exportToCsv(
+      'huellas_cartera_creditos',
+      [
+        { header: 'Factura', key: 'invoiceNumber' },
+        { header: 'Cliente', key: 'clientName' },
+        { header: 'Documento', key: 'clientDocument' },
+        { header: 'Valor Original', key: 'totalAmount' },
+        { header: 'Saldo Pendiente', key: 'balance' },
+        { header: 'Fecha Vencimiento', key: 'dueDate' },
+        { header: 'Total Abonado', key: 'paidAmount' }
+      ],
+      this.filteredCredits()
+    );
+  }
 
   ngOnInit(): void {
     this.loadCredits();

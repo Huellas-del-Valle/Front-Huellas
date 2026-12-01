@@ -10,6 +10,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
+import { CsvExportService } from '../../../../core/services/csv-export.service';
 import { ReportsService } from '../../services/reports.service';
 import {
   CashStatusFilter,
@@ -34,6 +35,7 @@ import {
 export class ReportsDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly reportsService = inject(ReportsService);
+  private readonly csvExportService = inject(CsvExportService);
 
   readonly isAdmin = computed(() => this.authService.hasRole('ADMIN'));
 
@@ -79,6 +81,18 @@ export class ReportsDashboardComponent implements OnInit {
     if (this.isAdmin()) {
       this.loadMetrics();
     }
+  }
+
+  exportRevenueCsv(): void {
+    this.csvExportService.exportToCsv(
+      'huellas_reporte_ingresos',
+      [
+        { header: 'Mes', key: 'label' },
+        { header: 'Ingresos (COP)', key: 'revenue' },
+        { header: 'Consultas', key: 'consultations' }
+      ],
+      this.dashboardData().monthlyRevenue
+    );
   }
 
   get currentFilters(): ReportFilters {

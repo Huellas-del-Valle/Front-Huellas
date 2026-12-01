@@ -1,0 +1,101 @@
+@if (searchService.isOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/60 backdrop-blur-xs p-4 pt-16 sm:pt-24"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Buscador Global"
+    (click)="searchService.close()"
+    data-testid="command-palette-modal">
+    <div
+      class="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+      (click)="$event.stopPropagation()">
+      <!-- Barra de entrada -->
+      <div class="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100">
+        <svg class="w-5 h-5 text-[#1B4332] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          autofocus
+          [value]="searchService.query()"
+          (input)="onQueryInput($event)"
+          placeholder="Buscar paciente, cliente, documento o módulo..."
+          data-testid="command-palette-input"
+          class="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+        <button
+          type="button"
+          (click)="searchService.close()"
+          class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">
+          ESC
+        </button>
+      </div>
+
+      <!-- Resultados -->
+      <div class="max-h-80 overflow-y-auto divide-y divide-slate-100" data-testid="command-palette-results">
+        @for (item of results(); track item.id; let idx = $index) {
+          @let isActive = activeIndex() === idx;
+          <button
+            type="button"
+            (click)="selectResult(item)"
+            (mouseenter)="activeIndex.set(idx)"
+            [attr.data-testid]="'command-result-' + item.id"
+            [class.bg-[#E8F5EE]]="isActive"
+            class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#E8F5EE]/70 transition-colors cursor-pointer">
+            <div class="flex items-center gap-3 min-w-0">
+              <span
+                class="h-8 w-8 rounded-lg flex items-center justify-center shrink-0"
+                [class.bg-[#1B4332]]="isActive"
+                [class.text-white]="isActive"
+                [class.bg-slate-100]="!isActive"
+                [class.text-slate-600]="!isActive">
+                @switch (item.category) {
+                  @case ('PET') {
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <circle cx="11" cy="4" r="2" />
+                      <circle cx="18" cy="8" r="2" />
+                      <circle cx="4" cy="8" r="2" />
+                      <path d="M8.5 14.5c0-2.5 2-4.5 3.5-4.5s3.5 2 3.5 4.5c0 2-1.2 3.5-3.5 3.5s-3.5-1.5-3.5-3.5z" />
+                    </svg>
+                  }
+                  @case ('CLIENT') {
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  }
+                  @default {
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <rect x="3" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="14" width="7" height="7" rx="1" />
+                      <rect x="3" y="14" width="7" height="7" rx="1" />
+                    </svg>
+                  }
+                }
+              </span>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900 truncate">{{ item.title }}</p>
+                <p class="text-[11px] text-slate-500 truncate">{{ item.subtitle }}</p>
+              </div>
+            </div>
+
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+              {{ item.badge }}
+            </span>
+          </button>
+        } @empty {
+          <div class="p-8 text-center text-xs text-slate-500">
+            No se encontraron resultados para "{{ searchService.query() }}".
+          </div>
+        }
+      </div>
+
+      <!-- Pie con atajos -->
+      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+        <span>Usa ↑ ↓ para navegar y Enter para abrir</span>
+        <span class="font-mono font-semibold text-[#1B4332]">Ctrl+K / Cmd+K</span>
+      </div>
+    </div>
+  </div>
+}

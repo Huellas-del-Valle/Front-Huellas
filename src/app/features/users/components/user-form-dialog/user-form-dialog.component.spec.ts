@@ -84,20 +84,48 @@ describe('UserFormDialogComponent', () => {
     expect(component.password.valid).toBe(true);
   });
 
-  it('debe presentar los tres roles (ADMIN, VETERINARIO, RECEPCIONISTA) con sus descripciones y permitir seleccionarlos', () => {
+  it('debe presentar los roles sincronizados desde RoleManagementService (ADMIN, VETERINARIO, RECEPCIONISTA, INVENTARIO) con sus descripciones y permitir seleccionarlos', () => {
     fixture.detectChanges();
-    expect(component.availableRoles.length).toBe(3);
+    expect(component.availableRoles.length).toBeGreaterThanOrEqual(4);
 
     const roles = component.availableRoles.map((r) => r.role);
     expect(roles).toContain('ADMIN');
     expect(roles).toContain('VETERINARIO');
     expect(roles).toContain('RECEPCIONISTA');
+    expect(roles as string[]).toContain('INVENTARIO');
 
     // Cambiar a ADMIN
     component.selectRole('ADMIN');
     expect(component.role.value).toBe('ADMIN');
     expect(component.getSelectedRoleDescription().title).toBe('Administrador del Sistema');
     expect(component.getSelectedRoleDescription().permissions.length).toBeGreaterThan(0);
+  });
+
+  it('debe renderizar los roles en acordeón contraído por defecto y expandir detalles sin cambiar el rol seleccionado', () => {
+    fixture.detectChanges();
+
+    expect(component.expandedUserRoleId()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="user-role-details-ADMIN"]')).toBeNull();
+
+    const initialRole = component.role.value;
+    const toggleBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="toggle-user-role-details-ADMIN"]'
+    );
+    expect(toggleBtn).not.toBeNull();
+    toggleBtn?.click();
+    fixture.detectChanges();
+
+    expect(component.role.value).toBe(initialRole);
+    const detailsPanel: HTMLElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="user-role-details-ADMIN"]'
+    );
+    expect(detailsPanel).not.toBeNull();
+    expect(detailsPanel?.textContent).toContain('Control total de la plataforma');
+
+    // Al hacer clic nuevamente se contrae
+    toggleBtn?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="user-role-details-ADMIN"]')).toBeNull();
   });
 
   it('en modo edición debe precargar los datos y dejar la contraseña como opcional', () => {

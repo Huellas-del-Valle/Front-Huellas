@@ -8,6 +8,7 @@ import {
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppointmentsService } from '../../services/appointments.service';
 import {
@@ -22,6 +23,7 @@ import {
   VeterinarianSummary
 } from '../../models/appointment.model';
 import { SessionService } from '../../../../core/services/session.service';
+import { ToastService } from '../../../../core/ui/toast/toast.service';
 import { AppointmentFormDialogComponent } from '../appointment-form-dialog/appointment-form-dialog.component';
 
 export interface CalendarDay {
@@ -30,6 +32,20 @@ export interface CalendarDay {
   readonly dayNumber: number;
   readonly isCurrentMonth: boolean;
   readonly isToday: boolean;
+  readonly appointments: readonly Appointment[];
+}
+
+export interface DatePickerDay {
+  readonly date: Date;
+  readonly dateString: string;
+  readonly dayNumber: number;
+  readonly isCurrentMonth: boolean;
+  readonly isSelected: boolean;
+  readonly isToday: boolean;
+}
+
+export interface DayHourlySlot {
+  readonly hour: string;
   readonly appointments: readonly Appointment[];
 }
 
@@ -43,6 +59,8 @@ export interface CalendarDay {
 export class AppointmentCalendarComponent implements OnInit {
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly sessionService = inject(SessionService);
+  private readonly router = inject(Router);
+  private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly appointments = signal<readonly Appointment[]>([]);
@@ -54,11 +72,13 @@ export class AppointmentCalendarComponent implements OnInit {
   readonly feedbackMessage = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
-  // Estados de modales y menú contextual
+  // Estados de modales, popover DatePicker y menú contextual
   readonly isFormModalOpen = signal<boolean>(false);
   readonly selectedAppointmentForEdit = signal<Appointment | null>(null);
   readonly preselectedDateForNew = signal<string | null>(null);
   readonly activeContextMenuAppointment = signal<Appointment | null>(null);
+  readonly isDatePickerOpen = signal<boolean>(false);
+  readonly pickerMonthDate = signal<Date>(new Date('2026-10-01T00:00:00Z'));
 
   // Catálogos
   readonly veterinarians: readonly VeterinarianSummary[] = AVAILABLE_VETERINARIANS;
@@ -204,6 +224,89 @@ export class AppointmentCalendarComponent implements OnInit {
     return this.filteredAppointments().filter((a) => a.startDateTime.startsWith(dateStr));
   });
 
+  // Bloques horarios detallados (08:00 a 18:00) para la vista diaria
+  readonly dayScheduleSlots = computed<readonly DayHourlySlot[]>(() => {
+    const appts = this.dayAppointments();
+    const hours = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
+    return hours.map((hour) => {
+      const hourPrefix = hour.substring(0, 2);
+      return {
+        hour,
+        appointments: appts.filter((apt) => this.getStartTime(apt).startsWith(hourPrefix))
+      };
+    });
+  });
+
+  readonly selectedDateInputString = computed(() => this.selectedDate().toISOString().split('T')[0]);
+
+  readonly pickerMonthLabel = computed(() => {
+    const d = this.pickerMonthDate();
+    const monthNames = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    return `${monthNames[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  });
+
+  readonly pickerDays = computed<readonly DatePickerDay[]>(() => {
+    const current = this.pickerMonthDate();
+    const year = current.getUTCFullYear();
+    const month = current.getUTCMonth();
+
+    const firstDay = new Date(Date.UTC(year, month, 1));
+    const lastDay = new Date(Date.UTC(year, month + 1, 0));
+    let startDay = firstDay.getUTCDay();
+    startDay = startDay === 0 ? 6 : startDay - 1;
+
+    const selectedStr = this.selectedDateInputString();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const items: DatePickerDay[] = [];
+
+    const prevLast = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    for (let i = startDay - 1; i >= 0; i--) {
+      const dayNum = prevLast - i;
+      const d = new Date(Date.UTC(year, month - 1, dayNum));
+      const dateStr = d.toISOString().split('T')[0];
+      items.push({
+        date: d,
+        dateString: dateStr,
+        dayNumber: dayNum,
+        isCurrentMonth: false,
+        isSelected: dateStr === selectedStr,
+        isToday: dateStr === todayStr
+      });
+    }
+
+    for (let dayNum = 1; dayNum <= lastDay.getUTCDate(); dayNum++) {
+      const d = new Date(Date.UTC(year, month, dayNum));
+      const dateStr = d.toISOString().split('T')[0];
+      items.push({
+        date: d,
+        dateString: dateStr,
+        dayNumber: dayNum,
+        isCurrentMonth: true,
+        isSelected: dateStr === selectedStr,
+        isToday: dateStr === todayStr
+      });
+    }
+
+    const remaining = (7 - (items.length % 7)) % 7;
+    for (let dayNum = 1; dayNum <= remaining; dayNum++) {
+      const d = new Date(Date.UTC(year, month + 1, dayNum));
+      const dateStr = d.toISOString().split('T')[0];
+      items.push({
+        date: d,
+        dateString: dateStr,
+        dayNumber: dayNum,
+        isCurrentMonth: false,
+        isSelected: dateStr === selectedStr,
+        isToday: dateStr === todayStr
+      });
+    }
+
+    return items;
+  });
+
   ngOnInit(): void {
     this.loadAppointments();
   }
@@ -272,7 +375,58 @@ export class AppointmentCalendarComponent implements OnInit {
 
   goToToday(): void {
     this.closeContextMenu();
+    this.isDatePickerOpen.set(false);
     this.selectedDate.set(new Date('2026-10-22T08:00:00Z'));
+  }
+
+  toggleDatePicker(): void {
+    const nextOpen = !this.isDatePickerOpen();
+    if (nextOpen) {
+      const current = this.selectedDate();
+      this.pickerMonthDate.set(new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1)));
+    }
+    this.isDatePickerOpen.set(nextOpen);
+  }
+
+  closeDatePicker(): void {
+    this.isDatePickerOpen.set(false);
+  }
+
+  navigatePickerMonth(delta: number): void {
+    const current = this.pickerMonthDate();
+    this.pickerMonthDate.set(
+      new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + delta, 1))
+    );
+  }
+
+  selectDateFromPicker(dateString: string): void {
+    if (!dateString) return;
+    this.selectedDate.set(new Date(`${dateString}T08:00:00Z`));
+    this.isDatePickerOpen.set(false);
+  }
+
+  selectQuickDate(preset: 'today' | 'tomorrow' | 'next-week'): void {
+    const now = new Date();
+    const base = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 8, 0, 0));
+    if (preset === 'tomorrow') {
+      base.setUTCDate(base.getUTCDate() + 1);
+    } else if (preset === 'next-week') {
+      base.setUTCDate(base.getUTCDate() + 7);
+    }
+    this.selectedDate.set(base);
+    this.isDatePickerOpen.set(false);
+  }
+
+  onNativeDateInputChange(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target?.value) {
+      this.selectDateFromPicker(target.value);
+    }
+  }
+
+  getShortDayName(date: Date): string {
+    const names = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+    return names[date.getUTCDay()] ?? 'LUN';
   }
 
   openCreateModal(dateStr?: string): void {
@@ -352,9 +506,37 @@ export class AppointmentCalendarComponent implements OnInit {
     const updated = list.map((a) => (a.id === apt.id ? { ...a, status: newStatus } : a));
     this.appointments.set(updated);
     this.closeContextMenu();
-    this.feedbackMessage.set(
-      `Estado de la cita actualizado a "${this.statusConfigs[newStatus].label}".`
-    );
+    const msg = `Estado de la cita actualizado a "${this.statusConfigs[newStatus].label}".`;
+    this.feedbackMessage.set(msg);
+    this.toastService.success('Estado actualizado', msg);
+  }
+
+  confirmAppointmentQuick(apt: Appointment, event?: Event): void {
+    event?.stopPropagation();
+    this.updateStatus(apt, 'CONFIRMADA');
+  }
+
+  attendConsultation(apt: Appointment, event?: Event): void {
+    event?.stopPropagation();
+    this.closeContextMenu();
+    void this.router.navigate(['/medical-records'], {
+      queryParams: {
+        petId: apt.petId,
+        appointmentId: apt.id
+      }
+    });
+  }
+
+  sendToPos(apt: Appointment, event?: Event): void {
+    event?.stopPropagation();
+    this.closeContextMenu();
+    void this.router.navigate(['/billing'], {
+      queryParams: {
+        clientId: apt.client?.id ?? 'cli-001',
+        serviceCode: 'CONS-01',
+        appointmentId: apt.id
+      }
+    });
   }
 
   dismissFeedback(): void {

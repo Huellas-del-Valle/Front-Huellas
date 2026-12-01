@@ -1,9 +1,22 @@
 export type TourUserRole = 'ADMIN' | 'VETERINARIO' | 'RECEPCIONISTA';
 
+export type TourPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center';
+
 export interface TourStep {
   readonly id: string;
-  readonly targetSelector?: string; // selector CSS opcional (ej. 'aside', 'main button')
+  readonly moduleLabel: string;
+  readonly route: string;
+  readonly targetSelector?: string;
   readonly title: string;
   readonly description: string;
-  readonly position: 'center' | 'right' | 'bottom' | 'left';
+  readonly placement: TourPlacement;
+  readonly requireTargetClick?: boolean;
+  readonly roles: readonly TourUserRole[];
+}
+
+export interface TargetHighlightRect {
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
 }

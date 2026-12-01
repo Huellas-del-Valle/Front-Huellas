@@ -8,7 +8,7 @@ import {
   computed
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BillingService } from '../../services/billing.service';
 import { CashRegisterService } from '../../services/cash-register.service';
@@ -39,6 +39,7 @@ export interface PosClientOption {
 export class BillingPosComponent implements OnInit {
   private readonly billingService = inject(BillingService);
   readonly cashService = inject(CashRegisterService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly clients = signal<readonly PosClientOption[]>([
@@ -90,6 +91,24 @@ export class BillingPosComponent implements OnInit {
         .getCurrentSession()
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({ error: () => undefined });
+    }
+
+    const queryParams = this.route?.snapshot.queryParamMap;
+    if (queryParams) {
+      const clientId = queryParams.get('clientId');
+      if (clientId && this.clients().some((c) => c.id === clientId)) {
+        this.selectedClientId.set(clientId);
+      }
+
+      const serviceCode = queryParams.get('serviceCode');
+      if (serviceCode) {
+        const matchedItem = this.catalog().find(
+          (item) => item.code.toUpperCase() === serviceCode.toUpperCase()
+        );
+        if (matchedItem) {
+          this.cartLines.set([{ item: matchedItem, quantity: 1 }]);
+        }
+      }
     }
   }
 

@@ -8,6 +8,8 @@ import { UserRole } from '../../core/models/auth.models';
 import { GuidedTourService } from '../../core/tour/guided-tour.service';
 import { TourUserRole } from '../../core/tour/guided-tour.model';
 import { GuidedTourOverlayComponent } from '../../core/tour/guided-tour-overlay.component';
+import { GlobalSearchService } from '../../core/ui/command-palette/global-search.service';
+import { CommandPaletteModalComponent } from '../../core/ui/command-palette/command-palette-modal.component';
 
 export interface NavItem {
   readonly label: string;
@@ -21,7 +23,14 @@ export type NavigationItem = NavItem;
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, GuidedTourOverlayComponent],
+  imports: [
+    CommonModule,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    GuidedTourOverlayComponent,
+    CommandPaletteModalComponent
+  ],
   templateUrl: './main-layout.component.html',
   styleUrls: ['./main-layout.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -30,6 +39,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
   readonly apiUrl = environment.apiUrl;
   readonly authService = inject(AuthService);
   readonly guidedTourService = inject(GuidedTourService);
+  readonly globalSearchService = inject(GlobalSearchService);
   private readonly router = inject(Router);
 
   private routerSub?: Subscription;
@@ -245,7 +255,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
   }
 
   openTour(): void {
-    this.guidedTourService.startTour(this.getTourRole());
+    this.guidedTourService.openTourLauncher(this.getTourRole());
   }
 
   logout(): void {

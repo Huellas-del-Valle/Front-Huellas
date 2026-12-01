@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AppointmentCalendarComponent } from './appointment-calendar.component';
 import { AppointmentsService } from '../../services/appointments.service';
@@ -156,5 +157,81 @@ describe('AppointmentCalendarComponent', () => {
     component.onAppointmentSaved(newApt);
     expect(component.appointments()[0].id).toBe('apt-new-test');
     expect(component.feedbackMessage()).toContain('exitosa');
+  });
+
+  it('no debe renderizar emojis en las tarjetas KPI ni en las vistas del calendario', () => {
+    const html = fixture.nativeElement.textContent as string;
+    const forbiddenEmojis = ['📅', '⏳', '📋', '🩺', '🐾', '📭', '👤', '🔄'];
+    for (const emoji of forbiddenEmojis) {
+      expect(html).not.toContain(emoji);
+    }
+  });
+
+  it('debe abrir el selector de fecha (DatePicker), navegar meses y saltar a una fecha exacta', () => {
+    expect(component.isDatePickerOpen()).toBe(false);
+
+    const toggleBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="date-picker-toggle-btn"]'
+    );
+    toggleBtn?.click();
+    fixture.detectChanges();
+
+    expect(component.isDatePickerOpen()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="date-picker-popover"]')).not.toBeNull();
+
+    component.navigatePickerMonth(1);
+    fixture.detectChanges();
+    expect(component.pickerMonthLabel()).toContain('Noviembre 2026');
+
+    component.selectDateFromPicker('2026-11-15');
+    fixture.detectChanges();
+
+    expect(component.selectedDateInputString()).toBe('2026-11-15');
+    expect(component.isDatePickerOpen()).toBe(false);
+  });
+
+  it('debe mostrar abreviaturas de días en español en vista Semana y franjas 08:00-18:00 en vista Día', () => {
+    component.setViewMode('WEEK');
+    fixture.detectChanges();
+
+    const dayHeaders = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="week-day-name"]') as NodeListOf<HTMLElement>
+    ).map((el) => el.textContent?.trim());
+
+    expect(dayHeaders).toEqual(['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM']);
+
+    component.setViewMode('DAY');
+    fixture.detectChanges();
+
+    expect(component.dayScheduleSlots().length).toBe(11);
+    expect(component.dayScheduleSlots()[0].hour).toBe('08:00');
+    expect(component.dayScheduleSlots()[10].hour).toBe('18:00');
+    expect(fixture.nativeElement.querySelector('[data-testid="day-hourly-slots"]')).not.toBeNull();
+  });
+
+  it('debe ejecutar flujo rápido: Confirmar cita, Atender Consulta y Enviar a Caja (POS)', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const pendingApt = sampleAppointments.find((a) => a.status === 'PENDIENTE')!;
+    component.confirmAppointmentQuick(pendingApt);
+    expect(component.appointments().find((a) => a.id === pendingApt.id)?.status).toBe('CONFIRMADA');
+
+    component.attendConsultation(pendingApt);
+    expect(navigateSpy).toHaveBeenCalledWith(['/medical-records'], {
+      queryParams: {
+        petId: pendingApt.petId,
+        appointmentId: pendingApt.id
+      }
+    });
+
+    component.sendToPos(pendingApt);
+    expect(navigateSpy).toHaveBeenCalledWith(['/billing'], {
+      queryParams: {
+        clientId: pendingApt.client?.id ?? 'cli-001',
+        serviceCode: 'CONS-01',
+        appointmentId: pendingApt.id
+      }
+    });
   });
 });

@@ -43,12 +43,10 @@ export const routes: Routes = [
       },
       {
         path: 'roles',
-        loadComponent: () =>
-          import('./features/dashboard/dashboard.component').then(
-            (m) => m.DashboardComponent
-          ),
-        canActivate: [roleGuard],
-        data: { roles: ['ADMIN'] }
+        canActivate: [authGuard, roleGuard],
+        data: { roles: ['ADMIN'] },
+        loadChildren: () =>
+          import('./features/roles/roles.routes').then((m) => m.ROLES_ROUTES)
       },
       {
         path: 'users',

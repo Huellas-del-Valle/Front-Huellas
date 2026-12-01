@@ -1,0 +1,649 @@
+<div class="space-y-6">
+  <!-- Cabecera Principal -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="space-y-1">
+      <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+        <span>Clínica</span>
+        <span aria-hidden="true">›</span>
+        <span class="text-[#1B4332]">Roles y Permisos</span>
+      </nav>
+      <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">
+        Roles y Permisos del Sistema
+      </h1>
+      <p class="text-sm text-slate-500">
+        Definición de niveles de acceso, descripción de puestos y privilegios por cargo operativo (RBAC).
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="openCreateRoleModal()"
+      data-testid="create-role-btn"
+      data-tour="roles-create-btn"
+      class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors cursor-pointer shrink-0">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      <span>Crear Nuevo Rol</span>
+    </button>
+  </div>
+
+  <!-- Mensajes de Feedback / Error -->
+  @if (feedbackMessage(); as msg) {
+    <div
+      role="status"
+      data-testid="roles-feedback-banner"
+      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-[#E8F5EE] px-4 py-3 text-sm text-[#1B4332]">
+      <div class="flex items-center gap-2.5">
+        <svg class="w-5 h-5 shrink-0 text-[#2D6A4F]" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        <span class="font-medium">{{ msg }}</span>
+      </div>
+      <button type="button" (click)="dismissFeedback()" class="text-xs font-bold underline hover:opacity-80 cursor-pointer">
+        Cerrar
+      </button>
+    </div>
+  }
+
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      data-testid="roles-error-banner"
+      class="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+      <div class="flex items-center gap-2.5">
+        <svg class="w-5 h-5 shrink-0 text-red-600" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+        </svg>
+        <span class="font-medium">{{ err }}</span>
+      </div>
+      <button type="button" (click)="dismissError()" class="text-xs font-bold underline hover:opacity-80 cursor-pointer">
+        Cerrar
+      </button>
+    </div>
+  }
+
+  <!-- Grid Principal 12 Columnas -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Columna Izquierda (4 cols): Lista de Roles con Acordeón y Scrollbar -->
+    <section
+      data-tour="roles-list-panel"
+      class="lg:col-span-4 rounded-2xl bg-white border border-slate-200 p-4 space-y-4 shadow-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800" data-testid="roles-counter">
+          Roles configurados ({{ roleService.roles().length }})
+        </h2>
+        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">RBAC</span>
+      </div>
+
+      <!-- Buscador Rápido -->
+      <div class="relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          [value]="searchTerm()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar rol..."
+          data-testid="roles-search-input"
+          class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#1B4332] focus:outline-none transition-colors" />
+      </div>
+
+      <!-- Contenedor con Scrollbar -->
+      <div class="max-h-[540px] overflow-y-auto pr-1 space-y-3" data-testid="roles-list-container">
+        @for (role of filteredRoles(); track role.id) {
+          @let isSelected = selectedRole()?.id === role.id;
+          @let isExpanded = expandedRoleId() === role.id;
+
+          <div
+            (click)="selectRole(role)"
+            [attr.data-testid]="'role-accordion-card-' + role.code"
+            [class.border-[#1B4332]]="isSelected"
+            [class.bg-[#E8F5EE]/40]="isSelected"
+            [class.border-slate-200]="!isSelected"
+            [class.bg-white]="!isSelected"
+            class="rounded-2xl border p-3.5 transition-all cursor-pointer hover:border-[#2D6A4F]">
+            <!-- Fila Principal Contraída por Defecto -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div
+                  class="h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+                  [class.bg-[#1B4332]]="isSelected"
+                  [class.text-white]="isSelected"
+                  [class.bg-[#E8F5EE]]="!isSelected"
+                  [class.text-[#1B4332]]="!isSelected">
+                  <app-role-icon [iconKey]="role.iconKey" cssClass="w-5 h-5" />
+                </div>
+
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <p class="text-sm font-bold text-slate-900 truncate">{{ role.name }}</p>
+                    @if (role.isSystemDefault) {
+                      <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-slate-100 text-slate-600 shrink-0">
+                        Sistema
+                      </span>
+                    }
+                  </div>
+                  <p class="text-xs text-slate-500">
+                    {{ role.assignedUsersCount }} usuario(s)
+                  </p>
+                </div>
+              </div>
+
+              <!-- Flecha Desplegable -->
+              <button
+                type="button"
+                (click)="toggleAccordion($event, role.id)"
+                [attr.aria-expanded]="isExpanded"
+                [attr.aria-label]="'Expandir detalles de ' + role.name"
+                [attr.data-testid]="'toggle-accordion-' + role.code"
+                class="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors shrink-0 cursor-pointer">
+                <svg
+                  class="w-4 h-4 transition-transform duration-200"
+                  [class.rotate-180]="isExpanded"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Contenido Expandido del Acordeón -->
+            @if (isExpanded) {
+              <div class="mt-3 pt-3 border-t border-slate-200/80 space-y-3" [attr.data-testid]="'role-expanded-' + role.code">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  {{ role.jobDescription }}
+                </p>
+
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="openEditRoleModal($event, role)"
+                    [attr.data-testid]="'edit-role-btn-' + role.code"
+                    class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                    <span>Editar</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="requestDeleteRole($event, role)"
+                    [attr.data-testid]="'delete-role-btn-' + role.code"
+                    [title]="
+                      role.isSystemDefault
+                        ? 'Rol protegido del sistema'
+                        : role.assignedUsersCount > 0
+                          ? 'Tiene usuarios asignados'
+                          : 'Eliminar rol'
+                    "
+                    [class.opacity-50]="role.isSystemDefault || role.assignedUsersCount > 0"
+                    class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="text-center py-8 text-xs text-slate-500">
+            No se encontraron roles que coincidan con "{{ searchTerm() }}".
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Columna Derecha (8 cols): Matriz de Permisos del Rol Seleccionado -->
+    @if (selectedRole(); as activeRole) {
+      <section
+        data-tour="roles-matrix-panel"
+        [class.border-[#2D6A4F]]="isMatrixEditing()"
+        [class.ring-2]="isMatrixEditing()"
+        [class.ring-[#E8F5EE]]="isMatrixEditing()"
+        [class.border-slate-200]="!isMatrixEditing()"
+        class="lg:col-span-8 rounded-2xl bg-white border p-5 sm:p-6 space-y-5 shadow-xs transition-all">
+        <!-- Cabecera de la Matriz -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div class="flex items-center gap-3">
+            <div class="h-11 w-11 rounded-xl bg-[#E8F5EE] text-[#1B4332] flex items-center justify-center shrink-0">
+              <app-role-icon [iconKey]="activeRole.iconKey" cssClass="w-5 h-5" />
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-lg font-extrabold text-slate-900" data-testid="matrix-role-title">
+                  {{ activeRole.name }}
+                </h2>
+                <span
+                  data-testid="matrix-access-badge"
+                  [class.bg-[#E8F5EE]]="hasFullAccess()"
+                  [class.text-[#1B4332]]="hasFullAccess()"
+                  [class.bg-slate-100]="!hasFullAccess()"
+                  [class.text-slate-700]="!hasFullAccess()"
+                  class="px-2.5 py-0.5 rounded-full text-xs font-bold">
+                  {{ hasFullAccess() ? 'Acceso total' : 'Acceso personalizado' }}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Código interno: <span class="font-mono font-semibold text-slate-700">{{ activeRole.code }}</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            @if (!isMatrixEditing()) {
+              <button
+                type="button"
+                (click)="enableMatrixEditing()"
+                data-testid="edit-permissions-btn"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+                <span>Editar Permisos</span>
+              </button>
+            }
+
+            <!-- Toggle rápido marcar/desmarcar todos -->
+            <button
+              type="button"
+              [disabled]="!isMatrixEditing()"
+              (click)="toggleAllPermissions()"
+              data-testid="toggle-all-permissions-btn"
+              [class.opacity-60]="!isMatrixEditing()"
+              [class.cursor-not-allowed]="!isMatrixEditing()"
+              [class.cursor-pointer]="isMatrixEditing()"
+              [class.hover:bg-slate-100]="isMatrixEditing()"
+              class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors shrink-0">
+              <span
+                class="h-4 w-4 rounded flex items-center justify-center border"
+                [class.bg-[#1B4332]]="hasFullAccess()"
+                [class.border-[#1B4332]]="hasFullAccess()"
+                [class.text-white]="hasFullAccess()"
+                [class.border-slate-300]="!hasFullAccess()">
+                @if (hasFullAccess()) {
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                }
+              </span>
+              <span>{{ hasFullAccess() ? 'Desmarcar todos' : 'Marcar todos' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla Matriz de Permisos -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">MÓDULO</th>
+                <th class="py-3 px-3 text-center">VER</th>
+                <th class="py-3 px-3 text-center">CREAR</th>
+                <th class="py-3 px-3 text-center">EDITAR</th>
+                <th class="py-3 px-3 text-center">INACTIVAR</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              @for (row of draftPermissions(); track row.moduleKey) {
+                @let rowLocked = !isMatrixEditing() || isPermissionLocked(row.moduleKey);
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-2">
+                      <p class="font-bold text-slate-800">{{ row.moduleName }}</p>
+                      @if (isPermissionLocked(row.moduleKey)) {
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500">
+                          Protegido
+                        </span>
+                      }
+                    </div>
+                    <p class="text-xs text-slate-500">{{ row.description }}</p>
+                  </td>
+                  <td class="py-3.5 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      [checked]="row.canView"
+                      [disabled]="rowLocked"
+                      (change)="togglePermission(row.moduleKey, 'canView')"
+                      [attr.aria-label]="'Ver ' + row.moduleName"
+                      [attr.data-testid]="'perm-' + row.moduleKey + '-canView'"
+                      [class.opacity-60]="rowLocked"
+                      [class.cursor-not-allowed]="rowLocked"
+                      [class.cursor-pointer]="!rowLocked"
+                      class="h-4 w-4 rounded border-slate-300 text-[#1B4332] accent-[#1B4332]" />
+                  </td>
+                  <td class="py-3.5 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      [checked]="row.canCreate"
+                      [disabled]="rowLocked"
+                      (change)="togglePermission(row.moduleKey, 'canCreate')"
+                      [attr.aria-label]="'Crear ' + row.moduleName"
+                      [attr.data-testid]="'perm-' + row.moduleKey + '-canCreate'"
+                      [class.opacity-60]="rowLocked"
+                      [class.cursor-not-allowed]="rowLocked"
+                      [class.cursor-pointer]="!rowLocked"
+                      class="h-4 w-4 rounded border-slate-300 text-[#1B4332] accent-[#1B4332]" />
+                  </td>
+                  <td class="py-3.5 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      [checked]="row.canEdit"
+                      [disabled]="rowLocked"
+                      (change)="togglePermission(row.moduleKey, 'canEdit')"
+                      [attr.aria-label]="'Editar ' + row.moduleName"
+                      [attr.data-testid]="'perm-' + row.moduleKey + '-canEdit'"
+                      [class.opacity-60]="rowLocked"
+                      [class.cursor-not-allowed]="rowLocked"
+                      [class.cursor-pointer]="!rowLocked"
+                      class="h-4 w-4 rounded border-slate-300 text-[#1B4332] accent-[#1B4332]" />
+                  </td>
+                  <td class="py-3.5 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      [checked]="row.canDeactivate"
+                      [disabled]="rowLocked"
+                      (change)="togglePermission(row.moduleKey, 'canDeactivate')"
+                      [attr.aria-label]="'Inactivar ' + row.moduleName"
+                      [attr.data-testid]="'perm-' + row.moduleKey + '-canDeactivate'"
+                      [class.opacity-60]="rowLocked"
+                      [class.cursor-not-allowed]="rowLocked"
+                      [class.cursor-pointer]="!rowLocked"
+                      class="h-4 w-4 rounded border-slate-300 text-[#1B4332] accent-[#1B4332]" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Banner Informativo -->
+        <div class="flex items-start gap-3 rounded-xl border border-[#2D6A4F]/20 bg-[#E8F5EE]/60 px-4 py-3 text-xs text-[#1B4332]">
+          <svg class="w-4 h-4 shrink-0 mt-0.5 text-[#2D6A4F]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+          <p class="font-medium">
+            Los cambios aplican a {{ activeRole.assignedUsersCount }} usuario(s) con este rol y quedan registrados en la auditoría de seguridad.
+          </p>
+        </div>
+
+        <!-- 3 Tarjetas Resumen Inferiores -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Usuarios con este rol</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1" data-testid="summary-users-count">
+              {{ activeRole.assignedUsersCount }}
+            </p>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Módulos habilitados</p>
+            <p class="text-xl font-extrabold text-[#1B4332] mt-1" data-testid="summary-modules-count">
+              {{ enabledModulesCount() }} de {{ totalModulesCount() }}
+            </p>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Permisos activos</p>
+            <p class="text-xl font-extrabold text-[#2D6A4F] mt-1" data-testid="summary-permissions-count">
+              {{ activePermissionsCount() }} de {{ totalPermissionsCount() }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Pie con Última Actualización y Controles de Edición -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-slate-100">
+          <p class="text-xs text-slate-500">
+            Última actualización: <span class="font-semibold text-slate-700">{{ formatDate(activeRole.updatedAt) }}</span>
+          </p>
+
+          @if (isMatrixEditing()) {
+            <div class="flex items-center gap-2.5">
+              <button
+                type="button"
+                (click)="cancelMatrixEditing()"
+                data-testid="cancel-permissions-btn"
+                class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors cursor-pointer">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                (click)="savePermissions()"
+                data-testid="save-permissions-btn"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                  <polyline points="17 21 17 13 7 13 7 21" />
+                  <polyline points="7 3 7 8 15 8" />
+                </svg>
+                <span>Guardar Cambios</span>
+              </button>
+            </div>
+          } @else {
+            <p class="text-xs font-medium text-slate-500 italic" data-testid="readonly-matrix-notice">
+              Modo solo lectura activo. Pulsa «Editar Permisos» para modificar los accesos.
+            </p>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>
+
+<!-- Modal Crear / Editar Rol -->
+@if (isRoleModalOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    data-testid="role-form-modal">
+    <div
+      class="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+      data-tour="roles-modal-form">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">
+            {{ editingRole() ? 'Editar Rol Operativo' : 'Crear Nuevo Rol' }}
+          </h3>
+          <p class="text-xs text-slate-500">
+            Configura el nombre, la descripción del puesto y el ícono institucional del cargo.
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="closeRoleModal()"
+          data-tour-modal-close
+          aria-label="Cerrar modal"
+          class="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      @if (modalError(); as err) {
+        <div class="mx-6 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800" role="alert">
+          {{ err }}
+        </div>
+      }
+
+      <form [formGroup]="roleForm" (ngSubmit)="submitRoleModal()" novalidate class="p-6 space-y-5">
+        <!-- Nombre del Rol -->
+        <div>
+          <label for="roleName" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+            Nombre del Rol <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="roleName"
+            type="text"
+            formControlName="name"
+            placeholder="Ej. Auxiliar de Quirófano"
+            data-testid="role-name-input"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:border-[#1B4332] focus:outline-none transition-colors" />
+          @if (roleForm.controls.name.invalid && (roleForm.controls.name.touched || roleForm.controls.name.dirty)) {
+            <p class="text-xs text-red-600 mt-1">
+              El nombre del rol es obligatorio (mínimo 3 caracteres).
+            </p>
+          }
+        </div>
+
+        <!-- Descripción del Puesto -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="jobDescription" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Descripción del Puesto <span class="text-red-500">*</span>
+            </label>
+            <span class="text-[11px] font-mono text-slate-500">
+              {{ jobDescriptionLength() }} caracteres (mín. 10)
+            </span>
+          </div>
+          <textarea
+            id="jobDescription"
+            rows="3"
+            formControlName="jobDescription"
+            placeholder="Describe las responsabilidades principales de este cargo..."
+            data-testid="role-description-input"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:border-[#1B4332] focus:outline-none transition-colors"></textarea>
+          @if (roleForm.controls.jobDescription.invalid && (roleForm.controls.jobDescription.touched || roleForm.controls.jobDescription.dirty)) {
+            <p class="text-xs text-red-600 mt-1">
+              La descripción del puesto es obligatoria (mínimo 10 caracteres).
+            </p>
+          }
+        </div>
+
+        <!-- Cuadrícula de 18 Íconos Predeterminados -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+            Ícono del Rol <span class="text-red-500">*</span> (18 disponibles)
+          </label>
+          <div class="grid grid-cols-6 sm:grid-cols-9 gap-2" data-testid="role-icon-grid">
+            @for (icon of iconsCatalog; track icon.key) {
+              @let activeIcon = roleForm.controls.iconKey.value === icon.key;
+              <button
+                type="button"
+                (click)="selectIcon(icon.key)"
+                [title]="icon.label"
+                [attr.aria-label]="icon.label"
+                [attr.data-testid]="'icon-option-' + icon.key"
+                [class.bg-[#1B4332]]="activeIcon"
+                [class.text-white]="activeIcon"
+                [class.border-[#1B4332]]="activeIcon"
+                [class.bg-[#E8F5EE]/50]="!activeIcon"
+                [class.text-[#1B4332]]="!activeIcon"
+                [class.border-slate-200]="!activeIcon"
+                class="h-11 rounded-xl border flex items-center justify-center transition-all hover:border-[#2D6A4F] cursor-pointer">
+                <app-role-icon [iconKey]="icon.key" cssClass="w-5 h-5" />
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Plantilla Base (solo al crear) -->
+        @if (!editingRole()) {
+          <div class="space-y-3 pt-2 border-t border-slate-100">
+            <label for="templateType" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Plantilla Base de Permisos
+            </label>
+            <select
+              id="templateType"
+              formControlName="templateType"
+              data-testid="role-template-select"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:border-[#1B4332] focus:outline-none">
+              <option value="empty">Permisos vacíos (configurar manualmente)</option>
+              <option value="readonly">Solo lectura (Ver en todos los módulos)</option>
+              <option value="clone">Clonar permisos de un rol existente</option>
+            </select>
+
+            @if (roleForm.controls.templateType.value === 'clone') {
+              <div>
+                <label for="cloneFromRoleId" class="block text-xs font-semibold text-slate-600 mb-1">
+                  Rol fuente a clonar
+                </label>
+                <select
+                  id="cloneFromRoleId"
+                  formControlName="cloneFromRoleId"
+                  data-testid="role-clone-source-select"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:border-[#1B4332] focus:outline-none">
+                  @for (source of roleService.roles(); track source.id) {
+                    <option [value]="source.id">{{ source.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="closeRoleModal()"
+            class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 cursor-pointer">
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            data-testid="submit-role-modal-btn"
+            class="rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] px-5 py-2 text-sm font-bold text-white shadow-xs cursor-pointer">
+            {{ editingRole() ? 'Guardar Rol' : 'Crear Rol' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Modal Confirmación de Eliminación -->
+@if (rolePendingDelete(); as target) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    data-testid="delete-role-confirm-modal">
+    <div class="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Confirmar eliminación</h3>
+          <p class="text-xs text-slate-500">Esta acción no se puede deshacer.</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-slate-600">
+        ¿Seguro que deseas eliminar el rol <strong>{{ target.name }}</strong>?
+      </p>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          (click)="cancelDeleteRole()"
+          class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmDeleteRole()"
+          data-testid="confirm-delete-role-btn"
+          class="rounded-xl bg-red-600 hover:bg-red-700 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+          Sí, eliminar rol
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,117 +1,215 @@
-@if (tourService.isOpen() && tourService.currentStep(); as step) {
-  <div 
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1.5px] transition-opacity duration-300 animate-fade-in"
+<!-- Selector Dual de Modo de Tutorial (Launcher desde Sidebar) -->
+@if (tourService.isModeSelectorOpen()) {
+  <div
+    class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/55 backdrop-blur-[1.5px] p-4 animate-fade-in"
     role="dialog"
     aria-modal="true"
-    [attr.aria-label]="step.title">
-    
-    <!-- Cuadro resaltado sobre el elemento objetivo en la UI (Target Highlight) -->
-    @if (targetRect(); as rect) {
-      <div 
-        class="fixed pointer-events-none rounded-xl ring-4 ring-emerald-400/90 shadow-2xl transition-all duration-300 z-50 bg-white/5"
-        [style.top.px]="rect.top - 4"
-        [style.left.px]="rect.left - 4"
-        [style.width.px]="rect.width + 8"
-        [style.height.px]="rect.height + 8">
-      </div>
-    }
-
-    <!-- Tarjeta Flotante Explicativa del Tutorial -->
-    <div 
-      class="relative z-50 w-full max-w-lg bg-white rounded-2xl border-2 border-[#1B4332] shadow-2xl p-6 lg:p-7 space-y-4 animate-scale-in">
-      
-      <!-- Cabecera de la Tarjeta -->
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#1B4332] border border-[#2D6A4F]/20">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
-            </svg>
-            Tutorial Guiado
+    aria-label="Seleccionar modo de tutorial"
+    (click)="closeLauncher()"
+    data-testid="tour-mode-selector-modal">
+    <div
+      class="w-full max-w-md rounded-2xl bg-white border-2 border-[#1B4332] shadow-2xl p-6 space-y-4 animate-scale-in"
+      (click)="$event.stopPropagation()">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F5EE] text-[#1B4332]">
+            Tutorial Interactivo
           </span>
-          <span class="text-xs font-bold text-slate-500 font-mono">
-            Paso {{ tourService.currentStepIndex() + 1 }} de {{ tourService.totalSteps() }}
-          </span>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-1.5">
+            ¿Cómo deseas iniciar el recorrido?
+          </h3>
         </div>
-
-        <!-- Botón Cerrar / Omitir -->
         <button
           type="button"
-          (click)="skip()"
-          class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-          title="Omitir tutorial">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+          (click)="closeLauncher()"
+          aria-label="Cerrar selector"
+          class="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
 
-      <!-- Barra de Progreso Dinámica -->
-      <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-        <div 
-          class="bg-[#1B4332] h-full transition-all duration-300 rounded-full"
-          [style.width.%]="progressPercentage">
-        </div>
-      </div>
-
-      <!-- Contenido Principal del Paso -->
-      <div class="space-y-2 py-1">
-        <h3 class="text-lg lg:text-xl font-extrabold text-slate-900 tracking-tight leading-snug">
-          {{ step.title }}
-        </h3>
-        <p class="text-xs lg:text-sm text-slate-600 leading-relaxed">
-          {{ step.description }}
-        </p>
-      </div>
-
-      <!-- Pie de Botones de Navegación -->
-      <div class="flex items-center justify-between pt-3 border-t border-slate-100 gap-3">
-        <!-- Botón Omitir -->
+      <div class="space-y-3">
         <button
           type="button"
-          (click)="skip()"
-          class="text-xs font-bold text-slate-400 hover:text-slate-700 transition-colors cursor-pointer px-2 py-1.5">
-          Omitir tutorial
+          (click)="startFullRoleTour()"
+          data-testid="launcher-full-tour-btn"
+          class="w-full text-left rounded-xl border border-slate-200 hover:border-[#1B4332] hover:bg-[#E8F5EE]/50 p-4 transition-all cursor-pointer space-y-1">
+          <p class="text-sm font-bold text-[#1B4332]">1. Recorrido Completo del Rol</p>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Guía paso a paso por todos los módulos autorizados para tu cargo.
+          </p>
         </button>
 
-        <div class="flex items-center gap-2">
-          <!-- Botón Anterior -->
-          @if (tourService.currentStepIndex() > 0) {
-            <button
-              type="button"
-              (click)="prev()"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
-              Anterior
-            </button>
-          }
+        <button
+          type="button"
+          (click)="startCurrentPageTour()"
+          data-testid="launcher-current-page-tour-btn"
+          class="w-full text-left rounded-xl border border-slate-200 hover:border-[#1B4332] hover:bg-[#E8F5EE]/50 p-4 transition-all cursor-pointer space-y-1">
+          <p class="text-sm font-bold text-slate-900">2. Tutorial de Esta Pantalla</p>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Explica únicamente los controles y acciones de la vista actual.
+          </p>
+        </button>
+      </div>
+    </div>
+  </div>
+}
 
-          <!-- Botón Siguiente o Finalizar -->
-          @if (tourService.currentStepIndex() < tourService.totalSteps() - 1) {
-            <button
-              type="button"
-              (click)="next()"
-              class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1B4332] hover:bg-[#2D6A4F] shadow-xs transition-all cursor-pointer">
-              <span>Siguiente</span>
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </button>
-          } @else {
-            <button
-              type="button"
-              (click)="finish()"
-              class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-all cursor-pointer">
-              <span>Finalizar recorrido</span>
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </button>
-          }
-        </div>
+<!-- Motor de Spotlight y Popover Activo -->
+@if (tourService.isOpen() && tourService.currentStep(); as step) {
+  <!-- Capa SVG Spotlight (pointer-events-none para permitir clic real en el objetivo) -->
+  @if (tourService.targetRect(); as rect) {
+    <svg
+      class="fixed inset-0 w-full h-full z-[60] pointer-events-none"
+      data-testid="tour-spotlight-svg"
+      aria-hidden="true">
+      <defs>
+        <mask id="huellas-tour-spotlight-mask">
+          <rect x="0" y="0" width="100%" height="100%" fill="white" />
+          <rect
+            [attr.x]="rect.left"
+            [attr.y]="rect.top"
+            [attr.width]="rect.width"
+            [attr.height]="rect.height"
+            rx="12"
+            fill="black" />
+        </mask>
+      </defs>
+      <rect
+        x="0"
+        y="0"
+        width="100%"
+        height="100%"
+        fill="rgba(15, 23, 42, 0.58)"
+        mask="url(#huellas-tour-spotlight-mask)" />
+      <rect
+        [attr.x]="rect.left"
+        [attr.y]="rect.top"
+        [attr.width]="rect.width"
+        [attr.height]="rect.height"
+        rx="12"
+        fill="none"
+        stroke="#10B981"
+        stroke-width="2.5"
+        class="animate-pulse" />
+    </svg>
+  } @else {
+    <div
+      class="fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-[1.5px] pointer-events-none animate-fade-in"
+      data-testid="tour-backdrop-fallback">
+    </div>
+  }
+
+  <!-- Tarjeta Flotante Explicativa Posicionada Dinámicamente -->
+  <div
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="step.title"
+    data-testid="tour-popover-card"
+    [style.top]="popoverStyle().top"
+    [style.left]="popoverStyle().left"
+    [style.transform]="popoverStyle().transform || null"
+    class="fixed z-[70] w-[360px] max-w-[calc(100vw-24px)] rounded-2xl bg-white border-2 border-[#1B4332] shadow-2xl p-5 space-y-4 animate-scale-in">
+    <!-- Cabecera -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span
+          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F5EE] text-[#1B4332] border border-[#2D6A4F]/20"
+          data-testid="tour-module-badge">
+          {{ step.moduleLabel }}
+        </span>
+        <span class="text-[11px] font-bold text-slate-500 font-mono">
+          Paso {{ tourService.currentStepIndex() + 1 }} de {{ tourService.totalSteps() }}
+        </span>
       </div>
 
+      <button
+        type="button"
+        (click)="skip()"
+        title="Omitir tutorial"
+        aria-label="Omitir tutorial"
+        class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Barra de Progreso Verde Pino -->
+    <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+      <div
+        class="bg-[#1B4332] h-full transition-all duration-300 rounded-full"
+        [style.width.%]="tourService.progressPercent()">
+      </div>
+    </div>
+
+    <!-- Contenido -->
+    <div class="space-y-1.5">
+      <h3 class="text-base font-extrabold text-slate-900 tracking-tight leading-snug">
+        {{ step.title }}
+      </h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        {{ step.description }}
+      </p>
+    </div>
+
+    @if (step.requireTargetClick) {
+      <div
+        class="rounded-xl bg-[#E8F5EE] border border-[#2D6A4F]/25 px-3 py-2 text-[11px] font-bold text-[#1B4332]"
+        data-testid="tour-interactive-hint">
+        Haz clic directamente en el elemento resaltado para continuar
+      </div>
+    }
+
+    <!-- Controles Inferiores -->
+    <div class="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
+      <button
+        type="button"
+        (click)="skip()"
+        data-testid="tour-skip-btn"
+        class="text-xs font-bold text-slate-400 hover:text-slate-700 transition-colors cursor-pointer px-1.5 py-1">
+        Omitir
+      </button>
+
+      <div class="flex items-center gap-2">
+        @if (tourService.currentStepIndex() > 0) {
+          <button
+            type="button"
+            (click)="prev()"
+            data-testid="tour-prev-btn"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+            Anterior
+          </button>
+        }
+
+        @if (tourService.currentStepIndex() < tourService.totalSteps() - 1) {
+          <button
+            type="button"
+            (click)="next()"
+            data-testid="tour-next-btn"
+            class="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1B4332] hover:bg-[#2D6A4F] shadow-xs transition-all cursor-pointer">
+            <span>Siguiente</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        } @else {
+          <button
+            type="button"
+            (click)="finish()"
+            data-testid="tour-finish-btn"
+            class="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-all cursor-pointer">
+            <span>Finalizar</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </button>
+        }
+      </div>
     </div>
   </div>
 }

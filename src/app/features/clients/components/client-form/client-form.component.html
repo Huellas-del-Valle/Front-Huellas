@@ -4,7 +4,9 @@
   aria-modal="true"
   data-testid="client-form-modal">
   
-  <div class="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto animate-fadeIn">
+  <div
+    class="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto animate-fadeIn"
+    data-tour="clients-modal-form">
     <!-- Encabezado del Modal -->
     <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
       <div class="flex items-center gap-3">
@@ -26,6 +28,7 @@
       <button
         type="button"
         (click)="close()"
+        data-tour-modal-close
         class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition-colors"
         aria-label="Cerrar modal"
         data-testid="close-client-dialog-btn">

@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InventoryService } from '../../services/inventory.service';
+import { CsvExportService } from '../../../../core/services/csv-export.service';
 import {
   InventoryAlertsResponse,
   InventoryMovementRecord,
@@ -40,6 +41,7 @@ import { ProductMovementDialogComponent } from '../product-movement-dialog/produ
 })
 export class ProductListComponent implements OnInit {
   private readonly inventoryService = inject(InventoryService);
+  private readonly csvExportService = inject(CsvExportService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly products = signal<readonly InventoryProduct[]>([]);
@@ -64,6 +66,23 @@ export class ProductListComponent implements OnInit {
   readonly outOfStockCount = computed(
     () => this.products().filter((p) => p.currentStock <= 0).length
   );
+
+  exportInventoryCsv(): void {
+    this.csvExportService.exportToCsv(
+      'huellas_inventario',
+      [
+        { header: 'SKU', key: 'sku' },
+        { header: 'Producto', key: 'name' },
+        { header: 'Categoría', key: 'category' },
+        { header: 'Stock Actual', key: 'currentStock' },
+        { header: 'Stock Mínimo', key: 'minStock' },
+        { header: 'Precio Unitario', key: 'unitPrice' },
+        { header: 'Lote', key: 'batchNumber' },
+        { header: 'Vencimiento', key: 'expirationDate' }
+      ],
+      this.filteredProducts()
+    );
+  }
 
   readonly filteredProducts = computed(() => {
     const query = this.searchTerm().trim().toLowerCase();

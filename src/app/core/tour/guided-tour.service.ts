@@ -1,210 +1,386 @@
-import { Injectable, signal, computed } from '@angular/core';
-import { TourStep, TourUserRole } from './guided-tour.model';
+import {
+  DestroyRef,
+  Injectable,
+  NgZone,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
+import { Router } from '@angular/router';
+import {
+  TargetHighlightRect,
+  TourStep,
+  TourUserRole
+} from './guided-tour.model';
+import { ADMIN_MODULE_TOUR_STEPS } from './steps/admin-tour.steps';
+import { CLINICAL_MODULE_TOUR_STEPS } from './steps/clinical-tour.steps';
+import { LOGISTICS_FINANCE_TOUR_STEPS } from './steps/logistics-finance-tour.steps';
+import { ToastService } from '../ui/toast/toast.service';
+
+const STORAGE_PREFIX = 'huellas_tour_completed_';
+const HIGHLIGHT_PADDING_PX = 6;
+const POLL_INTERVAL_MS = 80;
+const POLL_TIMEOUT_MS = 1500;
 
 @Injectable({
   providedIn: 'root'
 })
 export class GuidedTourService {
-  /** Estado de visibilidad del overlay del tutorial */
+  private readonly router = inject(Router);
+  private readonly ngZone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly toastService = inject(ToastService);
+
   readonly isOpen = signal<boolean>(false);
-
-  /** Índice del paso actual (base 0) */
-  readonly currentStepIndex = signal<number>(0);
-
-  /** Rol activo configurado para el recorrido */
+  readonly isModeSelectorOpen = signal<boolean>(false);
   readonly activeRole = signal<TourUserRole>('ADMIN');
+  readonly activeSteps = signal<readonly TourStep[]>([]);
+  readonly currentStepIndex = signal<number>(0);
+  readonly targetRect = signal<TargetHighlightRect | null>(null);
+  readonly isNavigating = signal<boolean>(false);
 
-  /** Definición exhaustiva de los recorridos guiados por rol y vista principal */
-  private readonly tourStepsByRole: Record<TourUserRole, readonly TourStep[]> = {
-    ADMIN: [
-      {
-        id: 'admin-welcome',
-        title: 'Bienvenida al Panel Administrativo',
-        description: 'Te damos la bienvenida al panel central de Huellas del Valle S.A.S. Aquí supervisas y gestionas todas las operaciones clínicas, administrativas y financieras de la institución.',
-        position: 'center'
-      },
-      {
-        id: 'admin-sidebar',
-        targetSelector: 'aside',
-        title: 'Menú Lateral de Módulos',
-        description: 'Accede rápidamente a todos los módulos: Roles y Permisos, Gestión de Usuarios, Clientes, Mascotas, Agenda de Citas, Inventario, Proveedores, Caja y Reportes de Auditoría.',
-        position: 'right'
-      },
-      {
-        id: 'admin-kpis',
-        targetSelector: 'main',
-        title: 'Indicadores Rápidos de Personal',
-        description: 'Visualiza en tiempo real el resumen de colaboradores totales, cuentas activas y personal inactivo en la clínica.',
-        position: 'bottom'
-      },
-      {
-        id: 'admin-new-user',
-        targetSelector: 'main button',
-        title: 'Crear Nuevo Empleado',
-        description: 'Registra fácilmente nuevos colaboradores del equipo, asignando su rol RBAC (Administrador, Veterinario o Recepcionista) y credenciales seguras.',
-        position: 'left'
-      },
-      {
-        id: 'admin-table-controls',
-        targetSelector: 'table',
-        title: 'Buscador, Filtros y Tabla de Control',
-        description: 'Filtra al personal por rol o estado de cuenta, y gestiona la activación o desactivación de accesos de manera inmediata.',
-        position: 'bottom'
-      }
-    ],
-    VETERINARIO: [
-      {
-        id: 'vet-welcome',
-        title: 'Bienvenida al Área Clínica',
-        description: 'Te damos la bienvenida a tu espacio de trabajo médico. Aquí coordinas la atención de pacientes, consultas del día y expedientes veterinarios.',
-        position: 'center'
-      },
-      {
-        id: 'vet-sidebar',
-        targetSelector: 'aside',
-        title: 'Navegación Clínica',
-        description: 'Acceso directo y enfocado a tu trabajo: Agenda de Citas, Fichas de Clientes, Expedientes de Mascotas, Historia Clínica Digital y Carnet de Vacunación.',
-        position: 'right'
-      },
-      {
-        id: 'vet-appointments',
-        targetSelector: 'main',
-        title: 'Turnos y Consultas del Día',
-        description: 'Monitorea las citas programadas para tu turno, confirma el ingreso a consulta médica o reprograma turnos con validación de horarios.',
-        position: 'bottom'
-      },
-      {
-        id: 'vet-new-consultation',
-        targetSelector: 'main button',
-        title: 'Registro de Nueva Cita y Atención',
-        description: 'Programa citas de control post-consulta o abre directamente la atención médica para registrar anamnesis, constantes y prescripción.',
-        position: 'left'
-      }
-    ],
-    RECEPCIONISTA: [
-      {
-        id: 'cajero-welcome',
-        title: 'Bienvenida a Recepción y Tesorería',
-        description: 'Te damos la bienvenida al módulo de operaciones de caja y admisión. Aquí gestionas el flujo diario de efectivo, cobros y recaudos.',
-        position: 'center'
-      },
-      {
-        id: 'cajero-sidebar',
-        targetSelector: 'aside',
-        title: 'Módulos de Recepción',
-        description: 'Acceso a Control de Caja y Arqueo, Terminal POS para ventas y cobros mixtos, Cartera de Créditos diferidos, Clientes y Agenda.',
-        position: 'right'
-      },
-      {
-        id: 'cajero-cash-open',
-        targetSelector: 'main button',
-        title: 'Apertura y Arqueo de Turno',
-        description: 'La apertura de caja con fondo base monetario es obligatoria al inicio de la jornada antes de registrar cobros en la terminal POS.',
-        position: 'bottom'
-      },
-      {
-        id: 'cajero-cash-movements',
-        targetSelector: 'main',
-        title: 'Movimientos Menores y Cierre',
-        description: 'Asienta entradas y salidas menores justificadas, y al terminar el turno efectúa el arqueo ciego detallando el conteo por denominaciones.',
-        position: 'left'
-      }
-    ]
-  };
+  readonly currentStep = computed<TourStep | null>(
+    () => this.activeSteps()[this.currentStepIndex()] ?? null
+  );
+  readonly totalSteps = computed<number>(() => this.activeSteps().length);
+  readonly progressPercent = computed<number>(() =>
+    this.totalSteps() > 0
+      ? Math.round(((this.currentStepIndex() + 1) / this.totalSteps()) * 100)
+      : 0
+  );
 
-  /** Lista de pasos para el rol actual */
-  readonly steps = computed<readonly TourStep[]>(() => {
-    return this.tourStepsByRole[this.activeRole()] ?? this.tourStepsByRole.ADMIN;
-  });
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private clickAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeTargetElement: HTMLElement | null = null;
+  private activeTargetClickHandler: (() => void) | null = null;
+  private globalListenersAttached = false;
 
-  /** Paso activo en el recorrido */
-  readonly currentStep = computed<TourStep | null>(() => {
-    const list = this.steps();
-    const idx = this.currentStepIndex();
-    return list[idx] ?? null;
-  });
-
-  /** Total de pasos en el recorrido activo */
-  readonly totalSteps = computed<number>(() => {
-    return this.steps().length;
-  });
-
-  /**
-   * Comprueba si el usuario ya vio el tutorial para este rol.
-   * Si no lo ha visto, lo inicia automáticamente.
-   */
-  checkAutoStart(role: TourUserRole): void {
-    if (!this.isTourSeen(role)) {
-      this.startTour(role);
+  private getStepsForRole(role: TourUserRole): readonly TourStep[] {
+    if (role === 'VETERINARIO') {
+      return [
+        ...CLINICAL_MODULE_TOUR_STEPS,
+        ...LOGISTICS_FINANCE_TOUR_STEPS
+      ].filter((step) => step.roles.includes('VETERINARIO'));
     }
+
+    if (role === 'RECEPCIONISTA') {
+      return [
+        ...LOGISTICS_FINANCE_TOUR_STEPS,
+        ...CLINICAL_MODULE_TOUR_STEPS
+      ].filter((step) => step.roles.includes('RECEPCIONISTA'));
+    }
+
+    return [
+      ...ADMIN_MODULE_TOUR_STEPS,
+      ...CLINICAL_MODULE_TOUR_STEPS,
+      ...LOGISTICS_FINANCE_TOUR_STEPS
+    ].filter((step) => step.roles.includes('ADMIN'));
   }
 
-  /** Inicia el recorrido guiado para un rol dado o el activo */
-  startTour(role?: TourUserRole): void {
+  private readonly onViewportChange = (): void => {
+    this.recalculateTargetRect();
+  };
+
+  private readonly onWindowKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && (this.isOpen() || this.isModeSelectorOpen())) {
+      event.preventDefault();
+      this.skipTour();
+    }
+  };
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cleanupStepListeners();
+      this.detachGlobalListeners();
+    });
+  }
+
+  openTourLauncher(role?: TourUserRole): void {
     if (role) {
       this.activeRole.set(role);
     }
+    this.isModeSelectorOpen.set(true);
+  }
+
+  closeTourLauncher(): void {
+    this.isModeSelectorOpen.set(false);
+  }
+
+  startFullRoleTour(role: TourUserRole = this.activeRole()): void {
+    this.activeRole.set(role);
+    this.isModeSelectorOpen.set(false);
+
+    const roleSteps = this.getStepsForRole(role);
+    if (roleSteps.length === 0) {
+      this.toastService.info(
+        'Tutorial no disponible',
+        'No hay pasos configurados para este rol.'
+      );
+      return;
+    }
+
+    this.activeSteps.set(roleSteps);
     this.currentStepIndex.set(0);
     this.isOpen.set(true);
+    this.attachGlobalListeners();
+    void this.prepareCurrentStep();
   }
 
-  /** Avanza al siguiente paso del tutorial */
-  nextStep(): void {
-    const nextIdx = this.currentStepIndex() + 1;
-    if (nextIdx < this.totalSteps()) {
-      this.currentStepIndex.set(nextIdx);
-    } else {
-      this.finishTour();
+  startCurrentPageTour(role: TourUserRole = this.activeRole()): void {
+    this.activeRole.set(role);
+    this.isModeSelectorOpen.set(false);
+
+    const currentPath = this.getNormalizedCurrentPath();
+    const pageSteps = this.getStepsForRole(role).filter(
+      (step) => step.route === currentPath
+    );
+
+    if (pageSteps.length === 0) {
+      this.toastService.info(
+        'Sin recorrido específico',
+        'Esta pantalla no tiene pasos guiados específicos. Puedes iniciar el Recorrido Completo del Rol.'
+      );
+      return;
+    }
+
+    this.activeSteps.set(pageSteps);
+    this.currentStepIndex.set(0);
+    this.isOpen.set(true);
+    this.attachGlobalListeners();
+    void this.prepareCurrentStep();
+  }
+
+  /** Alias compatible para llamadas directas */
+  startTour(role: TourUserRole = this.activeRole()): void {
+    this.startFullRoleTour(role);
+  }
+
+  checkAutoStart(role: TourUserRole): void {
+    this.activeRole.set(role);
+    if (!this.hasSeenTour(role)) {
+      this.startFullRoleTour(role);
     }
   }
 
-  /** Retrocede al paso anterior */
-  prevStep(): void {
-    const prevIdx = this.currentStepIndex() - 1;
-    if (prevIdx >= 0) {
-      this.currentStepIndex.set(prevIdx);
-    }
-  }
-
-  /** Omite el tutorial y guarda preferencia en localStorage */
-  skipTour(): void {
-    this.isOpen.set(false);
-    this.markTourAsSeen(this.activeRole());
-  }
-
-  /** Finaliza el tutorial exitosamente y guarda en localStorage */
-  finishTour(): void {
-    this.isOpen.set(false);
-    this.markTourAsSeen(this.activeRole());
-  }
-
-  /** Verifica en localStorage si ya se completó u omitió el tour */
-  isTourSeen(role: TourUserRole): boolean {
+  hasSeenTour(role: TourUserRole): boolean {
     try {
-      return localStorage.getItem(this.getStorageKey(role)) === 'true';
+      return localStorage.getItem(`${STORAGE_PREFIX}${role}`) === 'true';
     } catch {
       return false;
     }
   }
 
-  /** Restablece la bandera en localStorage (para pruebas o reset manual) */
-  resetTourSeen(role: TourUserRole): void {
-    try {
-      localStorage.removeItem(this.getStorageKey(role));
-    } catch {
-      // Ignorar restricciones en entornos sin localStorage
+  async nextStep(): Promise<void> {
+    if (this.currentStepIndex() < this.totalSteps() - 1) {
+      this.currentStepIndex.update((idx) => idx + 1);
+      await this.prepareCurrentStep();
+    } else {
+      this.finishTour();
     }
   }
 
-  private markTourAsSeen(role: TourUserRole): void {
-    try {
-      localStorage.setItem(this.getStorageKey(role), 'true');
-    } catch {
-      // Ignorar restricciones en entornos sin localStorage
+  async prevStep(): Promise<void> {
+    if (this.currentStepIndex() > 0) {
+      this.currentStepIndex.update((idx) => idx - 1);
+      await this.prepareCurrentStep();
     }
   }
 
-  private getStorageKey(role: TourUserRole): string {
-    return `huellas_tour_seen_${role}`;
+  skipTour(): void {
+    this.markAsCompleted(this.activeRole());
+    this.closeAll();
+  }
+
+  finishTour(): void {
+    this.markAsCompleted(this.activeRole());
+    this.closeAll();
+    this.toastService.success(
+      '¡Recorrido completado!',
+      'Ya conoces todos los módulos habilitados para tu rol.'
+    );
+  }
+
+  async prepareCurrentStep(): Promise<void> {
+    this.cleanupStepListeners();
+
+    const step = this.currentStep();
+    if (!step) {
+      this.finishTour();
+      return;
+    }
+
+    // Cerrar modales abiertos si el paso actual apunta a un elemento fuera de modal
+    if (!step.targetSelector?.includes('modal')) {
+      this.closeAnyOpenModal();
+    }
+
+    const currentPath = this.getNormalizedCurrentPath();
+    if (step.route && currentPath !== step.route) {
+      this.isNavigating.set(true);
+      this.targetRect.set(null);
+      try {
+        await this.router.navigate([step.route]);
+      } catch {
+        // Ignorar si el router de pruebas aisladas no tiene registrada la ruta
+      } finally {
+        this.isNavigating.set(false);
+      }
+    }
+
+    if (!step.targetSelector) {
+      this.targetRect.set(null);
+      return;
+    }
+
+    this.pollForTargetElement(step);
+  }
+
+  recalculateTargetRect(): void {
+    if (!this.isOpen()) return;
+    const step = this.currentStep();
+    if (!step?.targetSelector || typeof document === 'undefined') {
+      this.targetRect.set(null);
+      return;
+    }
+
+    const element = document.querySelector<HTMLElement>(step.targetSelector);
+    if (!element) {
+      this.targetRect.set(null);
+      return;
+    }
+
+    const rect = element.getBoundingClientRect();
+    this.targetRect.set({
+      top: Math.max(0, rect.top - HIGHLIGHT_PADDING_PX),
+      left: Math.max(0, rect.left - HIGHLIGHT_PADDING_PX),
+      width: rect.width + HIGHLIGHT_PADDING_PX * 2,
+      height: rect.height + HIGHLIGHT_PADDING_PX * 2
+    });
+  }
+
+  private pollForTargetElement(step: TourStep): void {
+    if (typeof document === 'undefined' || !step.targetSelector) {
+      this.targetRect.set(null);
+      return;
+    }
+
+    const selector = step.targetSelector;
+    const immediate = document.querySelector<HTMLElement>(selector);
+    if (immediate) {
+      this.activateTargetElement(immediate, step);
+      return;
+    }
+
+    const startTime = Date.now();
+    this.pollTimer = setInterval(() => {
+      const found = document.querySelector<HTMLElement>(selector);
+      if (found) {
+        this.clearPollTimer();
+        this.ngZone.run(() => this.activateTargetElement(found, step));
+        return;
+      }
+
+      if (Date.now() - startTime >= POLL_TIMEOUT_MS) {
+        this.clearPollTimer();
+        this.ngZone.run(() => this.targetRect.set(null));
+      }
+    }, POLL_INTERVAL_MS);
+  }
+
+  private activateTargetElement(element: HTMLElement, step: TourStep): void {
+    if (typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }
+
+    const rect = element.getBoundingClientRect();
+    this.targetRect.set({
+      top: Math.max(0, rect.top - HIGHLIGHT_PADDING_PX),
+      left: Math.max(0, rect.left - HIGHLIGHT_PADDING_PX),
+      width: rect.width + HIGHLIGHT_PADDING_PX * 2,
+      height: rect.height + HIGHLIGHT_PADDING_PX * 2
+    });
+
+    if (step.requireTargetClick) {
+      const handler = (): void => {
+        this.clickAdvanceTimer = setTimeout(() => {
+          this.ngZone.run(() => {
+            void this.nextStep();
+          });
+        }, 250);
+      };
+      this.activeTargetElement = element;
+      this.activeTargetClickHandler = handler;
+      element.addEventListener('click', handler, { once: true });
+    }
+  }
+
+  private closeAll(): void {
+    this.cleanupStepListeners();
+    this.detachGlobalListeners();
+    this.isOpen.set(false);
+    this.isModeSelectorOpen.set(false);
+    this.targetRect.set(null);
+    this.isNavigating.set(false);
+  }
+
+  private cleanupStepListeners(): void {
+    this.clearPollTimer();
+    if (this.clickAdvanceTimer !== null) {
+      clearTimeout(this.clickAdvanceTimer);
+      this.clickAdvanceTimer = null;
+    }
+    if (this.activeTargetElement && this.activeTargetClickHandler) {
+      this.activeTargetElement.removeEventListener('click', this.activeTargetClickHandler);
+    }
+    this.activeTargetElement = null;
+    this.activeTargetClickHandler = null;
+  }
+
+  private clearPollTimer(): void {
+    if (this.pollTimer !== null) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  private attachGlobalListeners(): void {
+    if (this.globalListenersAttached || typeof window === 'undefined') {
+      return;
+    }
+    window.addEventListener('resize', this.onViewportChange);
+    window.addEventListener('scroll', this.onViewportChange, true);
+    window.addEventListener('keydown', this.onWindowKeyDown);
+    this.globalListenersAttached = true;
+  }
+
+  private detachGlobalListeners(): void {
+    if (!this.globalListenersAttached || typeof window === 'undefined') {
+      return;
+    }
+    window.removeEventListener('resize', this.onViewportChange);
+    window.removeEventListener('scroll', this.onViewportChange, true);
+    window.removeEventListener('keydown', this.onWindowKeyDown);
+    this.globalListenersAttached = false;
+  }
+
+  private getNormalizedCurrentPath(): string {
+    const raw = (this.router.url || '/').split('?')[0];
+    if (raw === '/pets') return '/patients';
+    if (raw === '/providers') return '/suppliers';
+    return raw;
+  }
+
+  private closeAnyOpenModal(): void {
+    if (typeof document === 'undefined') return;
+    const closeBtn = document.querySelector<HTMLElement>('[data-tour-modal-close]');
+    closeBtn?.click();
+  }
+
+  private markAsCompleted(role: TourUserRole): void {
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}${role}`, 'true');
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
   }
 }
