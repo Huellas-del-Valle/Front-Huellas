@@ -100,4 +100,20 @@ describe('ReportsDashboardComponent', () => {
     expect(denied).toBeTruthy();
     expect(chart).toBeNull();
   });
+
+  it('should block inverted date range (startDate > endDate) and disable Apply button', () => {
+    component.startDate.set('2026-12-01');
+    component.endDate.set('2026-11-30');
+    fixture.detectChanges();
+
+    expect(component.isDateRangeInvalid()).toBe(true);
+    const errorEl = fixture.nativeElement.querySelector('[data-testid="date-range-error"]');
+    const applyBtn: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="btn-apply-filters"]');
+
+    expect(errorEl).toBeTruthy();
+    expect(applyBtn.disabled).toBe(true);
+
+    component.loadMetrics();
+    httpMock.expectNone((r) => r.url === `${baseUrl}/reports/dashboard`);
+  });
 });

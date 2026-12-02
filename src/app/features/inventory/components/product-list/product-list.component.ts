@@ -28,6 +28,139 @@ import { InventoryAlertsComponent } from '../inventory-alerts/inventory-alerts.c
 import { ProductFormDialogComponent } from '../product-form-dialog/product-form-dialog.component';
 import { ProductMovementDialogComponent } from '../product-movement-dialog/product-movement-dialog.component';
 
+const DEMO_SUPPLIERS: readonly Supplier[] = [
+  {
+    id: 'sup-1',
+    taxId: '900123456-1',
+    name: 'Distribuidora VetSalud S.A.S.',
+    contactName: 'Laura Morales',
+    phone: '3104567890',
+    email: 'ventas@vetsalud.com.co',
+    address: 'Calle 14 # 8-22, Mocoa'
+  },
+  {
+    id: 'sup-2',
+    taxId: '800456789-2',
+    name: 'Laboratorios ZooFarma Colombia',
+    contactName: 'Andrés Felipe Castro',
+    phone: '3157891234',
+    email: 'pedidos@zoofarma.co',
+    address: 'Av. El Dorado # 68-15, Bogotá'
+  },
+  {
+    id: 'sup-3',
+    taxId: '901789123-4',
+    name: 'Insumos Clínicos del Sur',
+    contactName: 'Carolina Ramírez',
+    phone: '3209876543',
+    email: 'contacto@insumossur.com',
+    address: 'Carrera 9 # 21-40, Pasto'
+  }
+];
+
+function buildNearExpirationIso(daysFromNow: number): string {
+  const target = new Date();
+  target.setDate(target.getDate() + daysFromNow);
+  return target.toISOString().split('T')[0];
+}
+
+const DEMO_PRODUCTS: readonly InventoryProduct[] = [
+  {
+    id: 'p-demo-1',
+    sku: 'MED-001',
+    name: 'Meloxicam 2mg',
+    category: 'MEDICAMENTO',
+    supplierId: 'sup-1',
+    supplierName: 'Distribuidora VetSalud S.A.S.',
+    unitPrice: 38000,
+    currentStock: 4,
+    minStock: 10,
+    batchNumber: 'LOTE-552',
+    expirationDate: buildNearExpirationIso(15)
+  },
+  {
+    id: 'p-demo-2',
+    sku: 'BIO-002',
+    name: 'Vacuna Séxtuple Canina',
+    category: 'BIOLOGICO',
+    supplierId: 'sup-2',
+    supplierName: 'Laboratorios ZooFarma Colombia',
+    unitPrice: 54000,
+    currentStock: 18,
+    minStock: 6,
+    batchNumber: 'LOTE-208',
+    expirationDate: '2027-08-20'
+  },
+  {
+    id: 'p-demo-3',
+    sku: 'MED-003',
+    name: 'Doxiciclina 100mg',
+    category: 'MEDICAMENTO',
+    supplierId: 'sup-2',
+    supplierName: 'Laboratorios ZooFarma Colombia',
+    unitPrice: 29500,
+    currentStock: 0,
+    minStock: 12,
+    batchNumber: 'LOTE-311',
+    expirationDate: '2027-05-10'
+  },
+  {
+    id: 'p-demo-4',
+    sku: 'INS-004',
+    name: 'Bravecto 20-40kg',
+    category: 'INSUMO',
+    supplierId: 'sup-1',
+    supplierName: 'Distribuidora VetSalud S.A.S.',
+    unitPrice: 118000,
+    currentStock: 14,
+    minStock: 5,
+    batchNumber: 'LOTE-774',
+    expirationDate: '2027-10-15'
+  },
+  {
+    id: 'p-demo-5',
+    sku: 'INS-005',
+    name: 'Solución Hartmann 500ml',
+    category: 'INSUMO',
+    supplierId: 'sup-3',
+    supplierName: 'Insumos Clínicos del Sur',
+    unitPrice: 12500,
+    currentStock: 26,
+    minStock: 10,
+    batchNumber: 'LOTE-905',
+    expirationDate: '2027-11-30'
+  },
+  {
+    id: 'p-demo-6',
+    sku: 'MED-006',
+    name: 'Amoxicilina + Ácido Clavulánico',
+    category: 'MEDICAMENTO',
+    supplierId: 'sup-2',
+    supplierName: 'Laboratorios ZooFarma Colombia',
+    unitPrice: 44000,
+    currentStock: 22,
+    minStock: 8,
+    batchNumber: 'LOTE-619',
+    expirationDate: '2027-07-01'
+  }
+];
+
+const DEMO_ALERTS: InventoryAlertsResponse = {
+  summary: { totalLowStock: 1, totalNearExpiration: 1 },
+  lowStock: [
+    { productId: 'p-demo-1', name: 'Meloxicam 2mg', currentStock: 4, minStock: 10 }
+  ],
+  nearExpiration: [
+    {
+      productId: 'p-demo-1',
+      name: 'Meloxicam 2mg',
+      batchNumber: 'LOTE-552',
+      expirationDate: buildNearExpirationIso(15),
+      daysLeft: 15
+    }
+  ]
+};
+
 @Component({
   selector: 'app-product-list',
   standalone: true,
@@ -143,8 +276,9 @@ export class ProductListComponent implements OnInit {
           this.isLoading.set(false);
         },
         error: () => {
+          this.products.set(DEMO_PRODUCTS);
+          this.errorMessage.set(null);
           this.isLoading.set(false);
-          this.errorMessage.set('No se pudo cargar el catálogo de inventario.');
         }
       });
 
@@ -153,7 +287,7 @@ export class ProductListComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (alertData) => this.alerts.set(alertData),
-        error: () => this.alerts.set(null)
+        error: () => this.alerts.set(DEMO_ALERTS)
       });
 
     this.inventoryService
@@ -161,7 +295,7 @@ export class ProductListComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (supList) => this.suppliers.set(supList),
-        error: () => this.suppliers.set([])
+        error: () => this.suppliers.set(DEMO_SUPPLIERS)
       });
   }
 

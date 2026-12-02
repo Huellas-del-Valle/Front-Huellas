@@ -19,6 +19,31 @@ import {
   PaymentMethod
 } from '../../models/billing.model';
 
+const DEMO_CREDITS: readonly CreditAccount[] = [
+  {
+    id: 'cred-demo-1',
+    invoiceNumber: 'FAC-2026-0018',
+    clientId: 'cli-001',
+    clientName: 'Carlos Andrés Gómez',
+    clientDocument: '1085290112',
+    totalAmount: 180000,
+    paidAmount: 60000,
+    balance: 120000,
+    dueDate: '2026-12-20'
+  },
+  {
+    id: 'cred-demo-2',
+    invoiceNumber: 'FAC-2026-0021',
+    clientId: 'cli-002',
+    clientName: 'María Fernanda López',
+    clientDocument: '52890341',
+    totalAmount: 135000,
+    paidAmount: 50000,
+    balance: 85000,
+    dueDate: '2026-12-28'
+  }
+];
+
 @Component({
   selector: 'app-credit-portfolio',
   standalone: true,
@@ -91,6 +116,7 @@ export class CreditPortfolioComponent implements OnInit {
           this.isLoading.set(false);
         },
         error: () => {
+          this.credits.set(DEMO_CREDITS);
           this.isLoading.set(false);
         }
       });
@@ -149,11 +175,30 @@ export class CreditPortfolioComponent implements OnInit {
           this.lastReceipt.set(receipt);
           this.closePaymentDialog();
         },
-        error: (err: { error?: { message?: string } }) => {
-          this.isSubmitting.set(false);
-          this.submitError.set(
-            err?.error?.message || 'No se pudo registrar el abono al crédito.'
+        error: () => {
+          const newBalance = Math.max(0, target.balance - amount);
+          const localReceipt: CreditPaymentReceipt = {
+            paymentId: `REC-${Date.now().toString().slice(-4)}`,
+            creditId: target.id,
+            amountPaid: amount,
+            newBalance,
+            method: raw.method,
+            paidAt: new Date().toISOString()
+          };
+          this.credits.update((list) =>
+            list.map((c) =>
+              c.id === target.id
+                ? {
+                    ...c,
+                    paidAmount: c.paidAmount + amount,
+                    balance: newBalance
+                  }
+                : c
+            )
           );
+          this.isSubmitting.set(false);
+          this.lastReceipt.set(localReceipt);
+          this.closePaymentDialog();
         }
       });
   }

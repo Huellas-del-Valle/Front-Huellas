@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CsvExportService } from '../../../../core/services/csv-export.service';
+import { ToastService } from '../../../../core/ui/toast/toast.service';
 import { ReportsService } from '../../services/reports.service';
 import {
   CashStatusFilter,
@@ -36,11 +37,15 @@ export class ReportsDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly reportsService = inject(ReportsService);
   private readonly csvExportService = inject(CsvExportService);
+  private readonly toastService = inject(ToastService);
 
   readonly isAdmin = computed(() => this.authService.hasRole('ADMIN'));
 
   readonly startDate = signal<string>('2026-06-01');
   readonly endDate = signal<string>('2026-11-30');
+  readonly isDateRangeInvalid = computed(() =>
+    Boolean(this.startDate() && this.endDate() && this.startDate() > this.endDate())
+  );
   readonly veterinarianId = signal<string>('ALL');
   readonly serviceType = signal<ServiceTypeFilter>('ALL');
   readonly cashStatus = signal<CashStatusFilter>('ALL');
@@ -107,6 +112,13 @@ export class ReportsDashboardComponent implements OnInit {
 
   loadMetrics(): void {
     if (!this.isAdmin()) {
+      return;
+    }
+    if (this.isDateRangeInvalid()) {
+      this.toastService.warning(
+        'Rango de fechas inválido',
+        'La «Fecha Desde» no puede ser posterior a la «Fecha Hasta».'
+      );
       return;
     }
 

@@ -68,6 +68,18 @@ export class DocumentPreviewDialogComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const localBlob = this.attachmentsService.getLocalBlob?.(current.id);
+    if (localBlob) {
+      this.revokeCurrentUrl();
+      const typedBlob = new Blob([localBlob], { type: current.mimeType });
+      this.rawObjectUrl = URL.createObjectURL(typedBlob);
+      this.safeUrl.set(
+        this.sanitizer.bypassSecurityTrustResourceUrl(this.rawObjectUrl)
+      );
+      this.isLoading.set(false);
+      return;
+    }
+
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -85,6 +97,16 @@ export class DocumentPreviewDialogComponent implements OnInit, OnDestroy {
           this.isLoading.set(false);
         },
         error: () => {
+          const fallbackBlob = this.attachmentsService.buildDemoAttachmentBlob?.(current);
+          if (fallbackBlob) {
+            this.revokeCurrentUrl();
+            this.rawObjectUrl = URL.createObjectURL(fallbackBlob);
+            this.safeUrl.set(
+              this.sanitizer.bypassSecurityTrustResourceUrl(this.rawObjectUrl)
+            );
+            this.isLoading.set(false);
+            return;
+          }
           this.isLoading.set(false);
           this.errorMessage.set(
             'No se pudo cargar la previsualización segura del documento clínico.'

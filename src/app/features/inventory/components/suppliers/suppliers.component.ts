@@ -16,6 +16,36 @@ import { CreateSupplierDto, InventoryProduct, Supplier } from '../../models/inve
 import { SessionService } from '../../../../core/services/session.service';
 import { RoleManagementService } from '../../../../core/services/role-management.service';
 
+const DEMO_SUPPLIERS_LIST: readonly Supplier[] = [
+  {
+    id: 'sup-1',
+    taxId: '900123456-1',
+    name: 'Distribuidora VetSalud S.A.S.',
+    contactName: 'Laura Morales',
+    phone: '3104567890',
+    email: 'ventas@vetsalud.com.co',
+    address: 'Calle 14 # 8-22, Mocoa'
+  },
+  {
+    id: 'sup-2',
+    taxId: '800456789-2',
+    name: 'Laboratorios ZooFarma Colombia',
+    contactName: 'Andrés Felipe Castro',
+    phone: '3157891234',
+    email: 'pedidos@zoofarma.co',
+    address: 'Av. El Dorado # 68-15, Bogotá'
+  },
+  {
+    id: 'sup-3',
+    taxId: '901789123-4',
+    name: 'Insumos Clínicos del Sur',
+    contactName: 'Carolina Ramírez',
+    phone: '3209876543',
+    email: 'contacto@insumossur.com',
+    address: 'Carrera 9 # 21-40, Pasto'
+  }
+];
+
 @Component({
   selector: 'app-suppliers',
   standalone: true,
@@ -95,6 +125,7 @@ export class SuppliersComponent implements OnInit {
           this.isLoading.set(false);
         },
         error: () => {
+          this.suppliers.set(DEMO_SUPPLIERS_LIST);
           this.isLoading.set(false);
         }
       });

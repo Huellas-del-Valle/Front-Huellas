@@ -175,6 +175,14 @@
                 </svg>
                 <span>{{ downloadingId() === item.id ? 'Descargando...' : 'Descargar' }}</span>
               </button>
+
+              <button
+                type="button"
+                (click)="deleteAttachment(item)"
+                class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-600 hover:text-white transition-colors"
+                data-testid="delete-attachment-btn">
+                Eliminar
+              </button>
             </div>
           </div>
         }
