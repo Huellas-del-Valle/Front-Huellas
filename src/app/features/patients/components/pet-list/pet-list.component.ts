@@ -5,6 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PetsService } from '../../services/pets.service';
 import { Pet, PetSpecies } from '../../models/pet.model';
 import { PatientBadgeComponent } from '../../../../shared/components/patient-badge/patient-badge.component';
+import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
 
 @Component({
   selector: 'app-pet-list',
@@ -16,7 +18,22 @@ import { PatientBadgeComponent } from '../../../../shared/components/patient-bad
 })
 export class PetListComponent implements OnInit {
   private readonly petsService = inject(PetsService);
+  private readonly sessionService = inject(SessionService);
+  private readonly roleService = inject(RoleManagementService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly authRole = computed(
+    () => this.sessionService.getUserRole() || this.sessionService.role() || ''
+  );
+  readonly canCreate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canCreate')
+  );
+  readonly canEdit = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canEdit')
+  );
+  readonly canDeactivate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canDeactivate')
+  );
 
   readonly pets = signal<readonly Pet[]>([]);
   readonly isLoading = signal<boolean>(true);

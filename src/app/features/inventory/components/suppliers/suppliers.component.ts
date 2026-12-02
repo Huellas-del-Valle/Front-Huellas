@@ -13,6 +13,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InventoryService } from '../../services/inventory.service';
 import { CreateSupplierDto, InventoryProduct, Supplier } from '../../models/inventory.model';
+import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
 
 @Component({
   selector: 'app-suppliers',
@@ -24,7 +26,22 @@ import { CreateSupplierDto, InventoryProduct, Supplier } from '../../models/inve
 export class SuppliersComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly inventoryService = inject(InventoryService);
+  private readonly sessionService = inject(SessionService);
+  private readonly roleService = inject(RoleManagementService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly authRole = computed(
+    () => this.sessionService.getUserRole() || this.sessionService.role() || ''
+  );
+  readonly canCreate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'inventory', 'canCreate')
+  );
+  readonly canEdit = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'inventory', 'canEdit')
+  );
+  readonly canDeactivate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'inventory', 'canDeactivate')
+  );
 
   readonly suppliers = signal<readonly Supplier[]>([]);
   readonly products = signal<readonly InventoryProduct[]>([]);

@@ -15,6 +15,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ClientsService } from '../../services/clients.service';
 import { Client, INITIAL_MOCK_CLIENTS } from '../../models/client.model';
 import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
+import { GuidedTourService } from '../../../../core/tour/guided-tour.service';
 import { ClientFormComponent } from '../client-form/client-form.component';
 
 @Component({
@@ -27,6 +29,8 @@ import { ClientFormComponent } from '../client-form/client-form.component';
 export class ClientsListComponent implements OnInit {
   private readonly clientsService = inject(ClientsService);
   private readonly sessionService = inject(SessionService);
+  private readonly roleService = inject(RoleManagementService);
+  private readonly guidedTourService = inject(GuidedTourService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -38,9 +42,25 @@ export class ClientsListComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly feedbackMessage = signal<string | null>(null);
 
-  // Verificación de acceso para roles autorizados
-  readonly isAuthorized = computed(() =>
-    this.sessionService.hasRole(['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'])
+  private readonly authRole = computed(
+    () => this.sessionService.getUserRole() || this.sessionService.role() || ''
+  );
+
+  // Verificación de acceso para roles autorizados (RBAC en vivo)
+  readonly isAuthorized = computed(
+    () =>
+      this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canView') ||
+      this.sessionService.hasRole(['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'])
+  );
+
+  readonly canCreate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canCreate')
+  );
+  readonly canEdit = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canEdit')
+  );
+  readonly canDeactivate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'clients-patients', 'canDeactivate')
   );
 
   // Control reactivo de búsqueda con debounceTime(300) y distinctUntilChanged

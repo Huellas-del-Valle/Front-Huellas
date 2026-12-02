@@ -12,6 +12,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BillingService } from '../../services/billing.service';
 import { CashRegisterService } from '../../services/cash-register.service';
+import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
 import {
   CartLineItem,
   CatalogBillableItem,
@@ -39,8 +41,23 @@ export interface PosClientOption {
 export class BillingPosComponent implements OnInit {
   private readonly billingService = inject(BillingService);
   readonly cashService = inject(CashRegisterService);
+  private readonly sessionService = inject(SessionService);
+  private readonly roleService = inject(RoleManagementService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly authRole = computed(
+    () => this.sessionService.getUserRole() || this.sessionService.role() || ''
+  );
+  readonly canCreate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'billing', 'canCreate')
+  );
+  readonly canEdit = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'billing', 'canEdit')
+  );
+  readonly canDeactivate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'billing', 'canDeactivate')
+  );
 
   readonly clients = signal<readonly PosClientOption[]>([
     { id: 'cli-001', documentNumber: '1085290112', fullName: 'Carlos Andrés Gómez' },

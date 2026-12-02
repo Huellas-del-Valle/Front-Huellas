@@ -44,28 +44,28 @@ export const routes: Routes = [
       {
         path: 'roles',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN'] },
+        data: { module: 'users-roles', roles: ['ADMIN'] },
         loadChildren: () =>
           import('./features/roles/roles.routes').then((m) => m.ROLES_ROUTES)
       },
       {
         path: 'users',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN'] },
+        data: { module: 'users-roles', roles: ['ADMIN'] },
         loadChildren: () =>
           import('./features/users/users.routes').then((m) => m.USERS_ROUTES)
       },
       {
         path: 'clients',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
+        data: { module: 'clients-patients', roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
         loadChildren: () =>
           import('./features/clients/clients.routes').then((m) => m.CLIENTS_ROUTES)
       },
       {
         path: 'patients',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
+        data: { module: 'clients-patients', roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
         loadChildren: () =>
           import('./features/patients/patients.routes').then(
             (m) => m.PATIENTS_ROUTES
@@ -79,7 +79,7 @@ export const routes: Routes = [
       {
         path: 'medical-records',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'VETERINARIO'] },
+        data: { module: 'medical-records', roles: ['ADMIN', 'VETERINARIO'] },
         loadChildren: () =>
           import('./features/medical-records/medical-records.routes').then(
             (m) => m.MEDICAL_RECORDS_ROUTES
@@ -88,7 +88,7 @@ export const routes: Routes = [
       {
         path: 'appointments',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
+        data: { module: 'appointments', roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
         loadChildren: () =>
           import('./features/appointments/appointments.routes').then(
             (m) => m.APPOINTMENTS_ROUTES
@@ -97,7 +97,7 @@ export const routes: Routes = [
       {
         path: 'inventory',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'RECEPCIONISTA'] },
+        data: { module: 'inventory', roles: ['ADMIN', 'VETERINARIO', 'RECEPCIONISTA'] },
         loadChildren: () =>
           import('./features/inventory/inventory.routes').then(
             (m) => m.INVENTORY_ROUTES
@@ -106,7 +106,7 @@ export const routes: Routes = [
       {
         path: 'suppliers',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'RECEPCIONISTA'] },
+        data: { module: 'inventory', action: 'canCreate', roles: ['ADMIN'] },
         loadChildren: () =>
           import('./features/inventory/suppliers.routes').then(
             (m) => m.SUPPLIERS_ROUTES
@@ -115,7 +115,7 @@ export const routes: Routes = [
       {
         path: 'billing',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN', 'RECEPCIONISTA'] },
+        data: { module: 'billing', roles: ['ADMIN', 'RECEPCIONISTA'] },
         loadChildren: () =>
           import('./features/billing/billing.routes').then((m) => m.BILLING_ROUTES)
       },
@@ -132,7 +132,7 @@ export const routes: Routes = [
       {
         path: 'reports',
         canActivate: [authGuard, roleGuard],
-        data: { roles: ['ADMIN'] },
+        data: { module: 'reports', roles: ['ADMIN'] },
         loadChildren: () =>
           import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES)
       }

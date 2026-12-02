@@ -12,6 +12,8 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InventoryService } from '../../services/inventory.service';
 import { CsvExportService } from '../../../../core/services/csv-export.service';
+import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
 import {
   InventoryAlertsResponse,
   InventoryMovementRecord,
@@ -42,7 +44,25 @@ import { ProductMovementDialogComponent } from '../product-movement-dialog/produ
 export class ProductListComponent implements OnInit {
   private readonly inventoryService = inject(InventoryService);
   private readonly csvExportService = inject(CsvExportService);
+  private readonly sessionService = inject(SessionService);
+  private readonly roleService = inject(RoleManagementService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly authRole = computed(
+    () => this.sessionService.getUserRole() || this.sessionService.role() || ''
+  );
+  readonly canCreate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'inventory', 'canCreate')
+  );
+  readonly canManageInventory = computed(
+    () => this.authRole().trim().toUpperCase() === 'ADMIN' || this.canCreate()
+  );
+  readonly canEdit = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'inventory', 'canEdit')
+  );
+  readonly canDeactivate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'inventory', 'canDeactivate')
+  );
 
   readonly products = signal<readonly InventoryProduct[]>([]);
   readonly suppliers = signal<readonly Supplier[]>([]);

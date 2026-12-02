@@ -1,3 +1,5 @@
+import { RbacModuleKey, RbacPermissionAction } from '../services/role-management.service';
+
 export type TourUserRole = 'ADMIN' | 'VETERINARIO' | 'RECEPCIONISTA';
 
 export type TourPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center';
@@ -5,6 +7,8 @@ export type TourPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center';
 export interface TourStep {
   readonly id: string;
   readonly moduleLabel: string;
+  readonly moduleKey?: RbacModuleKey;
+  readonly requiredAction?: RbacPermissionAction;
   readonly route: string;
   readonly targetSelector?: string;
   readonly title: string;

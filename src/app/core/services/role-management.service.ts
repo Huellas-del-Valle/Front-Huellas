@@ -10,6 +10,8 @@ export type RbacModuleKey =
   | 'clients-patients'
   | 'reports';
 
+export type RbacPermissionAction = 'canView' | 'canCreate' | 'canEdit' | 'canDeactivate';
+
 export interface ModulePermissionRow {
   readonly moduleKey: RbacModuleKey;
   readonly moduleName: string;
@@ -257,6 +259,34 @@ export class RoleManagementService {
   getRoleByCode(code: string): SystemRole | undefined {
     const normalized = code.trim().toUpperCase();
     return this._roles().find((r) => r.code.toUpperCase() === normalized);
+  }
+
+  /**
+   * Fuente única de verdad RBAC: consulta en vivo si un rol tiene permiso
+   * para ejecutar una acción sobre un módulo específico.
+   */
+  hasPermission(
+    roleCode: string | null | undefined,
+    moduleKey: RbacModuleKey,
+    action: RbacPermissionAction
+  ): boolean {
+    if (!roleCode) {
+      return false;
+    }
+
+    const normalized = roleCode.trim().toUpperCase();
+    if (normalized === 'ADMIN') {
+      return true;
+    }
+
+    const lookupCode = normalized === 'CAJERO' ? 'RECEPCIONISTA' : normalized;
+    const role = this.getRoleByCode(lookupCode);
+    if (!role) {
+      return false;
+    }
+
+    const permissionRow = role.permissions.find((p) => p.moduleKey === moduleKey);
+    return Boolean(permissionRow?.[action]);
   }
 
   /**

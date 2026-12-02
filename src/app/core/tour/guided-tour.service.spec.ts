@@ -128,4 +128,45 @@ describe('GuidedTourService', () => {
     expect(adminRoutes.has('/billing')).toBe(true);
     expect(adminRoutes.has('/billing/credits')).toBe(true);
   });
+
+  it('debe filtrar pasos de creación del tour si el rol pierde el permiso canCreate en la matriz RBAC', () => {
+    service.startFullRoleTour('VETERINARIO');
+    expect(service.activeSteps().some((s) => s.id === 'logistics-inventory-create')).toBe(false);
+    expect(service.activeSteps().some((s) => s.id === 'logistics-inventory-kpis')).toBe(true);
+  });
+
+  it('debe detectar un modal abierto [data-tour-modal] mediante syncDomState y restaurar el paso original al cerrarse', () => {
+    service.startFullRoleTour('ADMIN');
+    const originalTitle = service.currentStep()?.title;
+
+    const modalEl = document.createElement('div');
+    modalEl.setAttribute('data-tour-modal', 'true');
+    modalEl.getBoundingClientRect = () => ({
+      top: 100,
+      left: 100,
+      width: 500,
+      height: 400,
+      right: 600,
+      bottom: 500,
+      x: 100,
+      y: 100,
+      toJSON: () => ({})
+    });
+    document.body.appendChild(modalEl);
+
+    (service as unknown as { syncDomState: (s: unknown) => void }).syncDomState(
+      service.activeSteps()[0]
+    );
+
+    expect(service.currentStep()?.title).toContain('Formulario de Edición');
+    expect(service.targetRect()?.width).toBeGreaterThan(400);
+
+    document.body.removeChild(modalEl);
+
+    (service as unknown as { syncDomState: (s: unknown) => void }).syncDomState(
+      service.activeSteps()[0]
+    );
+
+    expect(service.currentStep()?.title).toBe(originalTitle);
+  });
 });

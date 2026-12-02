@@ -23,6 +23,7 @@ import {
   VeterinarianSummary
 } from '../../models/appointment.model';
 import { SessionService } from '../../../../core/services/session.service';
+import { RoleManagementService } from '../../../../core/services/role-management.service';
 import { ToastService } from '../../../../core/ui/toast/toast.service';
 import { AppointmentFormDialogComponent } from '../appointment-form-dialog/appointment-form-dialog.component';
 
@@ -59,9 +60,29 @@ export interface DayHourlySlot {
 export class AppointmentCalendarComponent implements OnInit {
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly sessionService = inject(SessionService);
+  private readonly roleService = inject(RoleManagementService);
   private readonly router = inject(Router);
   private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly authRole = computed(
+    () => this.sessionService.getUserRole() || this.sessionService.role() || ''
+  );
+  readonly canCreate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'appointments', 'canCreate')
+  );
+  readonly canEdit = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'appointments', 'canEdit')
+  );
+  readonly canDeactivate = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'appointments', 'canDeactivate')
+  );
+  readonly canSendToPos = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'billing', 'canView')
+  );
+  readonly canAttendConsultation = computed(() =>
+    this.roleService.hasPermission(this.authRole(), 'medical-records', 'canView')
+  );
 
   readonly appointments = signal<readonly Appointment[]>([]);
   readonly selectedDate = signal<Date>(new Date('2026-10-22T08:00:00Z'));

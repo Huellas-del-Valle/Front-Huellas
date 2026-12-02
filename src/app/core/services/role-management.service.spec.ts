@@ -100,4 +100,22 @@ describe('RoleManagementService', () => {
     expect(res.ok).toBe(true);
     expect(res.data?.permissionSummaryBullets).toContain('Control total en Facturación / Caja');
   });
+
+  it('debe evaluar hasPermission() como fuente única de verdad para ADMIN, VETERINARIO y RECEPCIONISTA', () => {
+    expect(service.hasPermission('ADMIN', 'users-roles', 'canDeactivate')).toBe(true);
+    expect(service.hasPermission('ADMIN', 'inventory', 'canCreate')).toBe(true);
+
+    // VETERINARIO: Inventario solo consulta (Ver=true, Crear/Editar/Inactivar=false)
+    expect(service.hasPermission('VETERINARIO', 'inventory', 'canView')).toBe(true);
+    expect(service.hasPermission('VETERINARIO', 'inventory', 'canCreate')).toBe(false);
+    expect(service.hasPermission('VETERINARIO', 'inventory', 'canEdit')).toBe(false);
+    expect(service.hasPermission('VETERINARIO', 'billing', 'canView')).toBe(false);
+    expect(service.hasPermission('VETERINARIO', 'medical-records', 'canCreate')).toBe(true);
+
+    // RECEPCIONISTA: Citas con inactivar, Facturación con crear/editar, Historias Clínicas bloqueado
+    expect(service.hasPermission('RECEPCIONISTA', 'appointments', 'canDeactivate')).toBe(true);
+    expect(service.hasPermission('RECEPCIONISTA', 'billing', 'canCreate')).toBe(true);
+    expect(service.hasPermission('RECEPCIONISTA', 'medical-records', 'canView')).toBe(false);
+    expect(service.hasPermission('RECEPCIONISTA', 'inventory', 'canCreate')).toBe(false);
+  });
 });

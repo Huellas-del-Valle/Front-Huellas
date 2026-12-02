@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 import {
   TargetHighlightRect,
+  TourPlacement,
   TourStep,
   TourUserRole
 } from './guided-tour.model';
@@ -16,6 +17,11 @@ import { ADMIN_MODULE_TOUR_STEPS } from './steps/admin-tour.steps';
 import { CLINICAL_MODULE_TOUR_STEPS } from './steps/clinical-tour.steps';
 import { LOGISTICS_FINANCE_TOUR_STEPS } from './steps/logistics-finance-tour.steps';
 import { ToastService } from '../ui/toast/toast.service';
+import {
+  RbacModuleKey,
+  RbacPermissionAction,
+  RoleManagementService
+} from '../services/role-management.service';
 
 const STORAGE_PREFIX = 'huellas_tour_completed_';
 const HIGHLIGHT_PADDING_PX = 6;
@@ -30,6 +36,7 @@ export class GuidedTourService {
   private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toastService = inject(ToastService);
+  private readonly roleManagementService = inject(RoleManagementService);
 
   readonly isOpen = signal<boolean>(false);
   readonly isModeSelectorOpen = signal<boolean>(false);
@@ -38,10 +45,27 @@ export class GuidedTourService {
   readonly currentStepIndex = signal<number>(0);
   readonly targetRect = signal<TargetHighlightRect | null>(null);
   readonly isNavigating = signal<boolean>(false);
+  readonly activeContextOverride = signal<{
+    readonly title: string;
+    readonly description: string;
+    readonly placement?: TourPlacement;
+  } | null>(null);
 
-  readonly currentStep = computed<TourStep | null>(
+  private readonly rawCurrentStep = computed<TourStep | null>(
     () => this.activeSteps()[this.currentStepIndex()] ?? null
   );
+  readonly currentStep = computed<TourStep | null>(() => {
+    const base = this.rawCurrentStep();
+    if (!base) return null;
+    const override = this.activeContextOverride();
+    if (!override) return base;
+    return {
+      ...base,
+      title: override.title,
+      description: override.description,
+      placement: override.placement ?? base.placement
+    };
+  });
   readonly totalSteps = computed<number>(() => this.activeSteps().length);
   readonly progressPercent = computed<number>(() =>
     this.totalSteps() > 0
@@ -51,30 +75,63 @@ export class GuidedTourService {
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private clickAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
+  private domObserver: MutationObserver | null = null;
+  private domCheckTimer: ReturnType<typeof setTimeout> | null = null;
+  private hadTargetInDom = false;
   private activeTargetElement: HTMLElement | null = null;
   private activeTargetClickHandler: (() => void) | null = null;
   private globalListenersAttached = false;
 
   private getStepsForRole(role: TourUserRole): readonly TourStep[] {
+    let rawSteps: readonly TourStep[];
+
     if (role === 'VETERINARIO') {
-      return [
+      rawSteps = [
         ...CLINICAL_MODULE_TOUR_STEPS,
         ...LOGISTICS_FINANCE_TOUR_STEPS
       ].filter((step) => step.roles.includes('VETERINARIO'));
-    }
-
-    if (role === 'RECEPCIONISTA') {
-      return [
+    } else if (role === 'RECEPCIONISTA') {
+      rawSteps = [
         ...LOGISTICS_FINANCE_TOUR_STEPS,
         ...CLINICAL_MODULE_TOUR_STEPS
       ].filter((step) => step.roles.includes('RECEPCIONISTA'));
+    } else {
+      rawSteps = [
+        ...ADMIN_MODULE_TOUR_STEPS,
+        ...CLINICAL_MODULE_TOUR_STEPS,
+        ...LOGISTICS_FINANCE_TOUR_STEPS
+      ].filter((step) => step.roles.includes('ADMIN'));
     }
 
-    return [
-      ...ADMIN_MODULE_TOUR_STEPS,
-      ...CLINICAL_MODULE_TOUR_STEPS,
-      ...LOGISTICS_FINANCE_TOUR_STEPS
-    ].filter((step) => step.roles.includes('ADMIN'));
+    return rawSteps.filter((step) => this.isStepPermittedForRole(role, step));
+  }
+
+  private isStepPermittedForRole(role: TourUserRole, step: TourStep): boolean {
+    const moduleKey = step.moduleKey ?? this.resolveModuleKeyFromRoute(step.route);
+    if (!moduleKey) {
+      return true;
+    }
+
+    if (!this.roleManagementService.hasPermission(role, moduleKey, 'canView')) {
+      return false;
+    }
+
+    const requiredAction: RbacPermissionAction =
+      step.requiredAction ??
+      (step.id.endsWith('-create') || step.id.endsWith('-modal') ? 'canCreate' : 'canView');
+
+    return this.roleManagementService.hasPermission(role, moduleKey, requiredAction);
+  }
+
+  private resolveModuleKeyFromRoute(route: string): RbacModuleKey | null {
+    if (route.startsWith('/roles') || route.startsWith('/users')) return 'users-roles';
+    if (route.startsWith('/clients') || route.startsWith('/patients')) return 'clients-patients';
+    if (route.startsWith('/medical-records')) return 'medical-records';
+    if (route.startsWith('/appointments')) return 'appointments';
+    if (route.startsWith('/inventory') || route.startsWith('/suppliers')) return 'inventory';
+    if (route.startsWith('/billing') || route.startsWith('/cash')) return 'billing';
+    if (route.startsWith('/reports')) return 'reports';
+    return null;
   }
 
   private readonly onViewportChange = (): void => {
@@ -202,8 +259,9 @@ export class GuidedTourService {
 
   async prepareCurrentStep(): Promise<void> {
     this.cleanupStepListeners();
+    this.activeContextOverride.set(null);
 
-    const step = this.currentStep();
+    const step = this.rawCurrentStep();
     if (!step) {
       this.finishTour();
       return;
@@ -227,6 +285,8 @@ export class GuidedTourService {
       }
     }
 
+    this.attachDomObserver(step);
+
     if (!step.targetSelector) {
       this.targetRect.set(null);
       return;
@@ -237,8 +297,32 @@ export class GuidedTourService {
 
   recalculateTargetRect(): void {
     if (!this.isOpen()) return;
-    const step = this.currentStep();
-    if (!step?.targetSelector || typeof document === 'undefined') {
+    const step = this.rawCurrentStep();
+    if (!step || typeof document === 'undefined') {
+      this.targetRect.set(null);
+      return;
+    }
+
+    // Regla de prioridad de modal abierto
+    if (!step.targetSelector?.includes('modal')) {
+      const openModal = this.findActiveModalElement();
+      if (openModal) {
+        this.setHighlightForElement(openModal);
+        return;
+      }
+    }
+
+    // Regla de sub-vista de detalle de cliente
+    const currentPath = this.getNormalizedCurrentPath();
+    if (step.id === 'clinical-clients-actions' && currentPath.startsWith('/clients/')) {
+      const detailCard = document.querySelector<HTMLElement>('[data-tour="client-detail-card"]');
+      if (detailCard) {
+        this.setHighlightForElement(detailCard);
+        return;
+      }
+    }
+
+    if (!step.targetSelector) {
       this.targetRect.set(null);
       return;
     }
@@ -249,7 +333,16 @@ export class GuidedTourService {
       return;
     }
 
+    this.setHighlightForElement(element);
+  }
+
+  private setHighlightForElement(element: HTMLElement): void {
     const rect = element.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      this.targetRect.set(null);
+      return;
+    }
+
     this.targetRect.set({
       top: Math.max(0, rect.top - HIGHLIGHT_PADDING_PX),
       left: Math.max(0, rect.left - HIGHLIGHT_PADDING_PX),
@@ -258,12 +351,38 @@ export class GuidedTourService {
     });
   }
 
+  private findActiveModalElement(): HTMLElement | null {
+    if (typeof document === 'undefined') return null;
+
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-tour-modal="true"], div.fixed.inset-0[role="dialog"] > div, div.fixed.inset-0[role="alertdialog"] > div'
+      )
+    );
+
+    for (const el of candidates) {
+      if (
+        el.closest('[data-testid="tour-popover-card"]') ||
+        el.closest('[data-testid="tour-mode-selector-modal"]')
+      ) {
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        return el;
+      }
+    }
+
+    return null;
+  }
+
   private pollForTargetElement(step: TourStep): void {
     if (typeof document === 'undefined' || !step.targetSelector) {
       this.targetRect.set(null);
       return;
     }
 
+    this.hadTargetInDom = false;
     const selector = step.targetSelector;
     const immediate = document.querySelector<HTMLElement>(selector);
     if (immediate) {
@@ -288,6 +407,7 @@ export class GuidedTourService {
   }
 
   private activateTargetElement(element: HTMLElement, step: TourStep): void {
+    this.hadTargetInDom = true;
     if (typeof element.scrollIntoView === 'function') {
       element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
     }
@@ -299,6 +419,8 @@ export class GuidedTourService {
       width: rect.width + HIGHLIGHT_PADDING_PX * 2,
       height: rect.height + HIGHLIGHT_PADDING_PX * 2
     });
+
+    this.attachDomObserver(step);
 
     if (step.requireTargetClick) {
       const handler = (): void => {
@@ -314,9 +436,118 @@ export class GuidedTourService {
     }
   }
 
+  private attachDomObserver(step: TourStep): void {
+    if (
+      typeof MutationObserver === 'undefined' ||
+      typeof document === 'undefined' ||
+      !document.body
+    ) {
+      return;
+    }
+
+    this.detachDomObserver();
+
+    this.ngZone.runOutsideAngular(() => {
+      this.domObserver = new MutationObserver(() => {
+        if (this.domCheckTimer !== null) {
+          clearTimeout(this.domCheckTimer);
+        }
+        this.domCheckTimer = setTimeout(() => {
+          this.domCheckTimer = null;
+          if (!this.isOpen() || this.isNavigating()) {
+            return;
+          }
+          const activeStep = this.rawCurrentStep();
+          if (!activeStep || activeStep.id !== step.id) {
+            return;
+          }
+
+          this.ngZone.run(() => this.syncDomState(activeStep));
+        }, 50);
+      });
+
+      this.domObserver.observe(document.body, {
+        childList: true,
+        subtree: true
+      });
+    });
+  }
+
+  private syncDomState(activeStep: TourStep): void {
+    const isDedicatedModalStep = Boolean(activeStep.targetSelector?.includes('modal'));
+
+    // 1. Prioridad máxima: si se abrió un modal sobre un paso de fondo, iluminar el modal
+    if (!isDedicatedModalStep) {
+      const openModal = this.findActiveModalElement();
+      if (openModal) {
+        this.setHighlightForElement(openModal);
+        this.activeContextOverride.set({
+          title: 'Formulario de Edición / Registro Activo',
+          description:
+            'Modifica o completa los campos permitidos y pulsa Guardar o Cancelar para continuar con el recorrido.',
+          placement: 'right'
+        });
+        return;
+      }
+    }
+
+    // 2. Sub-vista detalle de cliente (/clients/:id) desde el paso de acciones de tabla
+    const currentPath = this.getNormalizedCurrentPath();
+    if (activeStep.id === 'clinical-clients-actions' && currentPath.startsWith('/clients/')) {
+      const detailCard = document.querySelector<HTMLElement>('[data-tour="client-detail-card"]');
+      if (detailCard) {
+        this.setHighlightForElement(detailCard);
+        this.activeContextOverride.set({
+          title: 'Ficha Detalle del Propietario',
+          description:
+            'Consulta los datos protegidos y las mascotas vinculadas al propietario. Pulsa el botón de volver (←) para regresar a la tabla.',
+          placement: 'top'
+        });
+        return;
+      }
+    }
+
+    // 3. Si el modal o la sub-vista se cerraron, limpiar override y restaurar paso original
+    if (this.activeContextOverride() !== null) {
+      this.activeContextOverride.set(null);
+    }
+
+    if (!activeStep.targetSelector) {
+      this.targetRect.set(null);
+      return;
+    }
+
+    const currentEl = document.querySelector<HTMLElement>(activeStep.targetSelector);
+    if (!currentEl && this.hadTargetInDom) {
+      this.targetRect.set(null);
+      const routeChanged = currentPath !== activeStep.route;
+      if (routeChanged || activeStep.requireTargetClick) {
+        void this.nextStep();
+      }
+      return;
+    }
+
+    if (currentEl) {
+      this.hadTargetInDom = true;
+      this.setHighlightForElement(currentEl);
+    }
+  }
+
+  private detachDomObserver(): void {
+    if (this.domCheckTimer !== null) {
+      clearTimeout(this.domCheckTimer);
+      this.domCheckTimer = null;
+    }
+    if (this.domObserver) {
+      this.domObserver.disconnect();
+      this.domObserver = null;
+    }
+  }
+
   private closeAll(): void {
     this.cleanupStepListeners();
     this.detachGlobalListeners();
+    this.activeContextOverride.set(null);
     this.isOpen.set(false);
     this.isModeSelectorOpen.set(false);
     this.targetRect.set(null);
@@ -325,6 +556,8 @@ export class GuidedTourService {
 
   private cleanupStepListeners(): void {
     this.clearPollTimer();
+    this.detachDomObserver();
+    this.hadTargetInDom = false;
     if (this.clickAdvanceTimer !== null) {
       clearTimeout(this.clickAdvanceTimer);
       this.clickAdvanceTimer = null;

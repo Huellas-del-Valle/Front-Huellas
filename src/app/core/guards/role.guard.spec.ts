@@ -95,4 +95,42 @@ describe('roleGuard', () => {
     expect(result instanceof UrlTree).toBe(true);
     expect((result as UrlTree).toString()).toContain('/access-denied');
   });
+
+  it('debe validar contra la matriz RBAC cuando la ruta especifica data.module (permite /inventory a VETERINARIO y bloquea /billing)', () => {
+    authService.setMockSession('VETERINARIO', 'Dra. Camila');
+
+    const inventoryRoute = {
+      data: { module: 'inventory' }
+    } as unknown as ActivatedRouteSnapshot;
+    const billingRoute = {
+      data: { module: 'billing' }
+    } as unknown as ActivatedRouteSnapshot;
+
+    const invResult = TestBed.runInInjectionContext(() => roleGuard(inventoryRoute, mockState));
+    const billResult = TestBed.runInInjectionContext(() => roleGuard(billingRoute, mockState));
+
+    expect(invResult).toBe(true);
+    expect(billResult instanceof UrlTree).toBe(true);
+    expect((billResult as UrlTree).toString()).toContain('/access-denied');
+  });
+
+  it('debe bloquear /suppliers (module: inventory, action: canCreate) para VETERINARIO y RECEPCIONISTA pero permitirlo a ADMIN', () => {
+    const suppliersRoute = {
+      data: { module: 'inventory', action: 'canCreate' }
+    } as unknown as ActivatedRouteSnapshot;
+
+    authService.setMockSession('VETERINARIO', 'Dra. Camila');
+    const vetRes = TestBed.runInInjectionContext(() => roleGuard(suppliersRoute, mockState));
+    expect(vetRes instanceof UrlTree).toBe(true);
+    expect((vetRes as UrlTree).toString()).toContain('/access-denied');
+
+    authService.setMockSession('RECEPCIONISTA', 'Carlos');
+    const recRes = TestBed.runInInjectionContext(() => roleGuard(suppliersRoute, mockState));
+    expect(recRes instanceof UrlTree).toBe(true);
+    expect((recRes as UrlTree).toString()).toContain('/access-denied');
+
+    authService.setMockSession('ADMIN', 'Roberto');
+    const adminRes = TestBed.runInInjectionContext(() => roleGuard(suppliersRoute, mockState));
+    expect(adminRes).toBe(true);
+  });
 });

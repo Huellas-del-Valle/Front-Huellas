@@ -5,6 +5,7 @@ import { Subscription, filter } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 import { UserRole } from '../../core/models/auth.models';
+import { RbacModuleKey, RoleManagementService } from '../../core/services/role-management.service';
 import { GuidedTourService } from '../../core/tour/guided-tour.service';
 import { TourUserRole } from '../../core/tour/guided-tour.model';
 import { GuidedTourOverlayComponent } from '../../core/tour/guided-tour-overlay.component';
@@ -15,6 +16,7 @@ export interface NavItem {
   readonly label: string;
   readonly path: string;
   readonly iconName: string;
+  readonly moduleKey: RbacModuleKey;
   readonly roles?: readonly UserRole[];
 }
 
@@ -38,6 +40,7 @@ export type NavigationItem = NavItem;
 export class MainLayoutComponent implements OnInit, OnDestroy {
   readonly apiUrl = environment.apiUrl;
   readonly authService = inject(AuthService);
+  private readonly roleManagementService = inject(RoleManagementService);
   readonly guidedTourService = inject(GuidedTourService);
   readonly globalSearchService = inject(GlobalSearchService);
   private readonly router = inject(Router);
@@ -58,54 +61,63 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
       label: 'Roles y Permisos',
       path: '/roles',
       iconName: 'roles',
+      moduleKey: 'users-roles',
       roles: ['ADMIN']
     },
     {
       label: 'Gestión de Usuarios',
       path: '/users',
       iconName: 'users',
+      moduleKey: 'users-roles',
       roles: ['ADMIN']
     },
     {
       label: 'Clientes',
       path: '/clients',
       iconName: 'heart',
+      moduleKey: 'clients-patients',
       roles: ['ADMIN']
     },
     {
       label: 'Mascotas',
       path: '/patients',
       iconName: 'paw',
+      moduleKey: 'clients-patients',
       roles: ['ADMIN']
     },
     {
       label: 'Agenda de Citas',
       path: '/appointments',
       iconName: 'clock',
+      moduleKey: 'appointments',
       roles: ['ADMIN']
     },
     {
       label: 'Inventario',
       path: '/inventory',
       iconName: 'box',
+      moduleKey: 'inventory',
       roles: ['ADMIN']
     },
     {
       label: 'Proveedores',
       path: '/suppliers',
       iconName: 'truck',
+      moduleKey: 'inventory',
       roles: ['ADMIN']
     },
     {
       label: 'Caja',
-      path: '/cash',
+      path: '/billing/cash-register',
       iconName: 'cash',
+      moduleKey: 'billing',
       roles: ['ADMIN']
     },
     {
       label: 'Reportes y Auditoría',
       path: '/reports',
       iconName: 'reports',
+      moduleKey: 'reports',
       roles: ['ADMIN']
     }
   ];
@@ -115,36 +127,42 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
       label: 'Agenda de Citas',
       path: '/appointments',
       iconName: 'clock',
+      moduleKey: 'appointments',
       roles: ['VETERINARIO']
     },
     {
       label: 'Clientes',
       path: '/clients',
       iconName: 'heart',
+      moduleKey: 'clients-patients',
       roles: ['VETERINARIO']
     },
     {
       label: 'Mascotas',
       path: '/patients',
       iconName: 'paw',
+      moduleKey: 'clients-patients',
       roles: ['VETERINARIO']
     },
     {
       label: 'Historia Clínica',
       path: '/medical-records',
       iconName: 'medical',
+      moduleKey: 'medical-records',
       roles: ['VETERINARIO']
     },
     {
       label: 'Vacunación',
       path: '/patients/vaccinations',
       iconName: 'shield',
+      moduleKey: 'clients-patients',
       roles: ['VETERINARIO']
     },
     {
       label: 'Inventario (consulta)',
       path: '/inventory',
       iconName: 'box',
+      moduleKey: 'inventory',
       roles: ['VETERINARIO']
     }
   ];
@@ -154,50 +172,65 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
       label: 'Caja (y Arqueo)',
       path: '/billing/cash-register',
       iconName: 'cash',
+      moduleKey: 'billing',
       roles: ['RECEPCIONISTA']
     },
     {
       label: 'Facturación POS',
       path: '/billing',
       iconName: 'receipt',
+      moduleKey: 'billing',
       roles: ['RECEPCIONISTA']
     },
     {
       label: 'Cartera de Créditos',
       path: '/billing/credits',
       iconName: 'credit',
+      moduleKey: 'billing',
       roles: ['RECEPCIONISTA']
     },
     {
       label: 'Clientes',
       path: '/clients',
       iconName: 'heart',
+      moduleKey: 'clients-patients',
       roles: ['RECEPCIONISTA']
     },
     {
       label: 'Mascotas',
       path: '/patients',
       iconName: 'paw',
+      moduleKey: 'clients-patients',
       roles: ['RECEPCIONISTA']
     },
     {
       label: 'Agenda de Citas',
       path: '/appointments',
       iconName: 'clock',
+      moduleKey: 'appointments',
       roles: ['RECEPCIONISTA']
     }
   ];
 
-  // Módulos filtrados reactivamente por el rol del usuario autenticado
+  // Módulos filtrados reactivamente en vivo contra la matriz RBAC (RoleManagementService)
   readonly navItems = computed<readonly NavItem[]>(() => {
     const rawRole = this.authService.getUserRole() || this.authService.role();
+    let baseItems: readonly NavItem[];
+
     if (rawRole === 'VETERINARIO') {
-      return this.veterinarioNavItems;
+      baseItems = this.veterinarioNavItems;
+    } else if (rawRole === 'RECEPCIONISTA' || (rawRole as string) === 'CAJERO') {
+      baseItems = this.cajeroNavItems;
+    } else if (rawRole === 'ADMIN') {
+      baseItems = this.adminNavItems;
+    } else {
+      // Roles personalizados: evalúa sobre el catálogo completo
+      baseItems = this.adminNavItems;
     }
-    if (rawRole === 'RECEPCIONISTA' || (rawRole as string) === 'CAJERO') {
-      return this.cajeroNavItems;
-    }
-    return this.adminNavItems;
+
+    return baseItems.filter((item) =>
+      this.roleManagementService.hasPermission(rawRole, item.moduleKey, 'canView')
+    );
   });
 
   // Breadcrumb dinámico con el nombre de la sección actual
